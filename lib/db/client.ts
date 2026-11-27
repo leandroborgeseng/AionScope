@@ -25,6 +25,7 @@ import { aplicarMigration017BotConvite } from "./migrations/017_bot_convite";
 import { aplicarMigration018BotApiAuditoria } from "./migrations/018_bot_api_auditoria";
 import { aplicarMigration019BotSetorApelido } from "./migrations/019_bot_setor_apelido";
 import { aplicarMigration020PainelSessaoRevogacao } from "./migrations/020_painel_sessao_revogacao";
+import { aplicarMigration021BotSetorApelidoCme } from "./migrations/021_bot_setor_apelido_cme";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -274,6 +275,8 @@ function migrate(db: Database.Database) {
   aplicarMigration019BotSetorApelido(db);
   // 020: corte das sessões do painel. Só cria a tabela; o logout grava a linha.
   aplicarMigration020PainelSessaoRevogacao(db);
+  // 021: apelido CME → CENTRAL DE MATERIAIS E ESTERILIZAÇÃO. Não recria se apagarem a linha.
+  aplicarMigration021BotSetorApelidoCme(db);
 }
 
 /** Fecha o singleton — só para testes isolados. */

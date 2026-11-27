@@ -7,13 +7,14 @@ import { semAcento, texto } from "@/lib/ec/texto";
 import { nowInSaoPaulo, parsePbiDate } from "@/lib/pbi/dates";
 import { parsePeriodicidadeMeses, plannedMonthsInYear } from "@/lib/pbi/cronograma-anual";
 import { classeCronogramaBot, datasPorTipo, datasPublicas, chaveTag } from "@/lib/pbi/cronograma-datas";
-import type { CronogramaItem, EquipamentoItem, OsAnaliticoItem } from "@/lib/pbi/types";
+import type { CronogramaItem } from "@/lib/pbi/types";
 import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
 import { casaRegistroComVinculo } from "./setor-usuario";
 import { listarApelidos } from "./apelidos";
+import { nomesSetorNaCopia } from "./catalogo-setor";
 import { normalizarChave } from "./chave";
 import { lerLista } from "./copia";
-import { cronogramaNoEscopoBot, oficinaNoEscopoBot } from "./escopo";
+import { cronogramaNoEscopoBot } from "./escopo";
 import { copiaIndisponivel, json } from "./http";
 import { decidirSetor, nomeDaChave, respostaDecisaoSetor } from "./setor-match";
 
@@ -120,16 +121,7 @@ export function consultarCalibracao(request: Request, usuarioId: string) {
   const os = lerLista("os-analitico");
   const parque = lerLista("equipamentos");
   const itens = copia.itens as CronogramaItem[];
-  const nomes: Array<string | null | undefined> = [];
-  if (os.ok) {
-    for (const item of os.itens as OsAnaliticoItem[]) {
-      if (oficinaNoEscopoBot(item.Oficina)) nomes.push(item.Setor);
-    }
-  }
-  if (parque.ok) for (const item of parque.itens as EquipamentoItem[]) nomes.push(item.Setor);
-  for (const item of itens) {
-    if (cronogramaNoEscopoBot(item)) nomes.push(item.Setor);
-  }
+  const nomes = nomesSetorNaCopia(os.ok ? os : null, parque.ok ? parque : null, { ok: true, itens, fetchedAt: copia.fetchedAt, idadeSegundos: copia.idadeSegundos });
   const ajuda = ajudaCalibracao();
   const base = { fetchedAt: copia.fetchedAt, idadeSegundos: copia.idadeSegundos, comoConsultarNoEffort: ajuda };
   const noSetor = itens.filter(cronogramaNoEscopoBot);

@@ -5,19 +5,18 @@
  */
 import { texto } from "@/lib/ec/texto";
 import { datasPorTipo, datasPublicas, chaveTag } from "@/lib/pbi/cronograma-datas";
-import type { CronogramaItem, EquipamentoItem, OsAnaliticoItem } from "@/lib/pbi/types";
+import type { CronogramaItem, EquipamentoItem } from "@/lib/pbi/types";
 import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
 import { listarApelidos } from "./apelidos";
 import { normalizarChave } from "./chave";
 import { lerLista } from "./copia";
-import { cronogramaNoEscopoBot, oficinaNoEscopoBot } from "./escopo";
+import { cronogramaNoEscopoBot } from "./escopo";
 import { copiaIndisponivel, json } from "./http";
 import { decidirSetor, nomeDaChave, respostaDecisaoSetor, type DecisaoSetor } from "./setor-match";
+import { nomesSetorNaCopia } from "./catalogo-setor";
 import { casaRegistroComVinculo } from "./setor-usuario";
 
 const LIMITE_EQUIPAMENTOS = 500;
-
-type CopiaOk = { ok: true; itens: unknown[]; fetchedAt: string; idadeSegundos: number };
 
 function maisVelha(a: { fetchedAt: string; idadeSegundos: number }, b: { fetchedAt: string; idadeSegundos: number } | null) {
   if (!b) return a;
@@ -25,22 +24,6 @@ function maisVelha(a: { fetchedAt: string; idadeSegundos: number }, b: { fetched
     fetchedAt: a.fetchedAt < b.fetchedAt ? a.fetchedAt : b.fetchedAt,
     idadeSegundos: Math.max(a.idadeSegundos, b.idadeSegundos),
   };
-}
-
-function nomesSetor(os: CopiaOk | null, parque: CopiaOk | null, cronograma: CopiaOk | null) {
-  const nomes: Array<string | null | undefined> = [];
-  if (os) {
-    for (const item of os.itens as OsAnaliticoItem[]) {
-      if (oficinaNoEscopoBot(item.Oficina)) nomes.push(item.Setor);
-    }
-  }
-  if (parque) for (const item of parque.itens as EquipamentoItem[]) nomes.push(item.Setor);
-  if (cronograma) {
-    for (const item of cronograma.itens as CronogramaItem[]) {
-      if (cronogramaNoEscopoBot(item)) nomes.push(item.Setor);
-    }
-  }
-  return nomes;
 }
 
 type Acum = {
@@ -148,7 +131,7 @@ export function consultarCronograma(request: Request, usuarioId: string, agora =
   const os = lerLista("os-analitico", agora.getTime());
   const parqueOk = parque.ok ? parque : null;
   const osOk = os.ok ? os : null;
-  const nomes = nomesSetor(osOk, parqueOk, cronograma);
+  const nomes = nomesSetorNaCopia(osOk, parqueOk, cronograma);
   const meta = maisVelha(cronograma, parqueOk);
   const gestao = papelGestao(ctx.papel);
   const apelidos = listarApelidos();

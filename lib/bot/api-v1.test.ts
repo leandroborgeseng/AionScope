@@ -1139,7 +1139,7 @@ test("escopo EC, setor exato, resumo, privacidade, por setor e andamento", async
   assert.equal(jsonCurto.status, "ambiguo");
   assert.deepEqual(
     jsonCurto.candidatos.map((item) => item.setor),
-    ["CENTRO CIRÚRGICO", "CENTRO CIRÚRGICO AMBULATORIAL", "FARMÁCIA SATÉLITE CENTRO CIRÚRGICO"],
+    ["CENTRO CIRÚRGICO", "CENTRO CIRÚRGICO AMBULATORIAL"],
   );
   assert.equal(Object.hasOwn(jsonCurto, "itens"), false);
   assert.equal(JSON.stringify(jsonCurto).includes("2001"), false);

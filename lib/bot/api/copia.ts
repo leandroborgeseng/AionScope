@@ -3,11 +3,13 @@
  */
 import { getDb } from "@/lib/db/client";
 import { STALE_MAX_MS } from "@/lib/pbi/cache-policy";
+import { janelaCronogramaAgendada, paredeSaoPaulo } from "@/lib/pbi/dates";
 
 type Linha = {
   payload: string | null;
   fetched_at: number | null;
   last_error_at: number | null;
+  query?: string | null;
 };
 
 export type CopiaLista = {
@@ -20,9 +22,16 @@ export type FalhaCopia =
   | { ok: false; motivo: "ausente" }
   | { ok: false; motivo: "expirada"; fetchedAt: string; idadeSegundos: number };
 
+export type CandidatoCopia = {
+  itens: unknown[];
+  fetchedAt: number;
+  falhou: boolean;
+  query: string | null;
+};
+
 function linhasDo(recurso: string) {
   return getDb()
-    .prepare("SELECT payload, fetched_at, last_error_at FROM pbi_cache WHERE resource = ?")
+    .prepare("SELECT payload, fetched_at, last_error_at, query FROM pbi_cache WHERE resource = ?")
     .all(recurso) as Linha[];
 }
 
@@ -30,9 +39,78 @@ function falhouDepois(linha: Linha) {
   return linha.fetched_at != null && linha.last_error_at != null && linha.last_error_at >= linha.fetched_at;
 }
 
-/** A cópia com mais itens. Empate fica com a mais nova. */
+const ISO_DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** dataInicio/dataFim da query da cópia (só a parte da data). */
+export function janelaDaQuery(query: string | null | undefined): { inicio: string | null; fim: string | null } {
+  const params = new URLSearchParams(query ?? "");
+  const inicioBruto = (params.get("dataInicio") ?? "").slice(0, 10);
+  const fimBruto = (params.get("dataFim") ?? "").slice(0, 10);
+  const inicio = ISO_DIA.test(inicioBruto) ? inicioBruto : null;
+  const fim = ISO_DIA.test(fimBruto) ? fimBruto : null;
+  return { inicio, fim };
+}
+
+export function cobreJanela(query: string | null | undefined, from: string, to: string) {
+  const janela = janelaDaQuery(query);
+  if (!janela.inicio || !janela.fim) return false;
+  return janela.inicio <= from && janela.fim >= to;
+}
+
+/**
+ * Escolhe a cópia a usar. No cronograma, prefere a que cobre o ano atual + o
+ * próximo (a janela do agendador), para a cópia do mês corrente não ganhar.
+ * Fora disso, ou no empate, vale o maior número de itens e a mais nova.
+ */
+export function escolherMelhorCopia(
+  candidatos: CandidatoCopia[],
+  recurso: string,
+  agora = new Date(),
+): CandidatoCopia | null {
+  const janelaAlvo = recurso === "cronograma" ? janelaCronogramaAgendada(paredeSaoPaulo(agora)) : null;
+  let melhor: CandidatoCopia | null = null;
+  for (const candidato of candidatos) {
+    if (!melhor) {
+      melhor = candidato;
+      continue;
+    }
+    if (janelaAlvo) {
+      const aCobre = cobreJanela(candidato.query, janelaAlvo.from, janelaAlvo.to);
+      const bCobre = cobreJanela(melhor.query, janelaAlvo.from, janelaAlvo.to);
+      if (aCobre !== bCobre) {
+        if (aCobre) melhor = candidato;
+        continue;
+      }
+      if (!aCobre && !bCobre) {
+        const a = janelaDaQuery(candidato.query);
+        const b = janelaDaQuery(melhor.query);
+        const aFim = a.fim ?? "";
+        const bFim = b.fim ?? "";
+        if (aFim !== bFim) {
+          if (aFim > bFim) melhor = candidato;
+          continue;
+        }
+        const aIni = a.inicio ?? "9999-99-99";
+        const bIni = b.inicio ?? "9999-99-99";
+        if (aIni !== bIni) {
+          if (aIni < bIni) melhor = candidato;
+          continue;
+        }
+      }
+    }
+    if (
+      candidato.itens.length > melhor.itens.length ||
+      (candidato.itens.length === melhor.itens.length && candidato.fetchedAt > melhor.fetchedAt)
+    ) {
+      melhor = candidato;
+    }
+  }
+  return melhor;
+}
+
+/** A cópia escolhida para o recurso. Empate de critério fica com a mais nova. */
 export function lerLista(recurso: string, agora = Date.now()): { ok: true } & CopiaLista | FalhaCopia {
-  let melhor: { itens: unknown[]; fetchedAt: number; falhou: boolean } | null = null;
+  const candidatos: CandidatoCopia[] = [];
   for (const linha of linhasDo(recurso)) {
     if (!linha.payload || linha.fetched_at == null) continue;
     let parsed: { data?: unknown };
@@ -42,15 +120,14 @@ export function lerLista(recurso: string, agora = Date.now()): { ok: true } & Co
       continue;
     }
     if (!Array.isArray(parsed.data)) continue;
-    const candidato = { itens: parsed.data, fetchedAt: linha.fetched_at, falhou: falhouDepois(linha) };
-    if (
-      !melhor ||
-      candidato.itens.length > melhor.itens.length ||
-      (candidato.itens.length === melhor.itens.length && candidato.fetchedAt > melhor.fetchedAt)
-    ) {
-      melhor = candidato;
-    }
+    candidatos.push({
+      itens: parsed.data,
+      fetchedAt: linha.fetched_at,
+      falhou: falhouDepois(linha),
+      query: linha.query ?? null,
+    });
   }
+  const melhor = escolherMelhorCopia(candidatos, recurso, new Date(agora));
   if (!melhor) return { ok: false, motivo: "ausente" };
   const idadeMs = Math.max(0, agora - melhor.fetchedAt);
   const meta = {
