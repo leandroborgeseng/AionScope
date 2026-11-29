@@ -616,7 +616,7 @@ test("compras com vínculo 10A não recebe OS do Ambulatorial nem da Farmácia",
     await porSetor.GET(pedido("/api/bot/v1/os/por-setor?abertas=1&tipo=corretiva&setor=Centro%20Cir%C3%BArgico", TEL_GEST))
   ).json()) as { status: string; candidatos: Array<{ setor: string }> };
   assert.equal(gestao.status, "ambiguo");
-  assert.deepEqual(gestao.candidatos.map((item) => item.setor).sort(), [AMB, FARMACIA, SETOR].sort());
+  assert.deepEqual(gestao.candidatos.map((item) => item.setor).sort(), [AMB, SETOR].sort());
 });
 
 test("calibração pelo nome do plano lista a data e o mês juntos", async () => {

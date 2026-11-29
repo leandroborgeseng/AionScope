@@ -1,8 +1,10 @@
 /**
  * Setor sem acento e sem caixa. Igualdade fecha um nome só.
- * Sem igualdade, a consulta entra como substring (a partir de 3 caracteres).
+ * Sem igualdade, a consulta entra como prefixo do nome oficial (a partir de 3
+ * caracteres): `Centro Cirúrgico` casa `CENTRO CIRÚRGICO - 10A` e
+ * `CENTRO CIRÚRGICO AMBULATORIAL - 97`, e não `FARMÁCIA SATÉLITE CENTRO CIRÚRGICO - 17B`.
  * Apelido (`bot_setor_apelido`) usa o nome-alvo com a mesma regra: `CC` →
- * `Centro Cirúrgico` casa `CENTRO CIRÚRGICO - 10A`, não só o nome exato.
+ * `Centro Cirúrgico`. O código no começo ou no fim (`NOME - 10A`) também casa.
  * Vários alvos devolvem candidatos (até cinco) ou pedem um nome mais longo.
  */
 import { json } from "./http";
@@ -49,8 +51,33 @@ export type ResolvidoSetor =
 const SUBSTRING_MIN = 3;
 
 /**
- * Igualdade normalizada, senão substring. Consulta curta (CC) não varre o
- * catálogo: o apelido é que expande o nome.
+ * Prefixo do nome oficial: a chave começa com a consulta e o próximo caractere
+ * é fim, espaço ou hífen. `CENTRO CIRURGICO` casa o 10A e o 97, não a Farmácia 17B.
+ */
+export function casaPrefixoNomeOficial(consultaNorm: string, chaveNorm: string) {
+  if (!consultaNorm || !chaveNorm) return false;
+  if (chaveNorm === consultaNorm) return true;
+  if (!chaveNorm.startsWith(consultaNorm)) return false;
+  const seguinte = chaveNorm[consultaNorm.length] ?? "";
+  return seguinte === " " || seguinte === "-";
+}
+
+/** Código curto no começo ou no fim (`NOME - 10A`, `19`, `87V`). Não trata o nome oficial como código. */
+export function pareceCodigoSetor(token: string) {
+  return /^[A-Z0-9]{1,8}$/.test(token);
+}
+
+export function casaCodigoNoNome(consultaNorm: string, chaveNorm: string) {
+  if (!consultaNorm || !pareceCodigoSetor(consultaNorm)) return false;
+  const partes = chaveNorm.split(" - ");
+  if (partes.length < 2) return false;
+  return partes[0] === consultaNorm || partes[partes.length - 1] === consultaNorm;
+}
+
+/**
+ * Igualdade normalizada, senão prefixo do nome oficial (ou o código no fim/começo).
+ * Consulta curta (CC) não varre o catálogo: o apelido é que expande o nome.
+ * Código curto (`19`, `10A`) casa o token separado por hífen mesmo com menos de 3 letras.
  */
 export function chavesQueCasam(consulta: string, catalogo: CatalogoSetor) {
   const q = normalizarChave(consulta);
@@ -60,9 +87,13 @@ export function chavesQueCasam(consulta: string, catalogo: CatalogoSetor) {
     hits.add(q);
     return hits;
   }
+  for (const chave of catalogo.keys()) {
+    if (casaCodigoNoNome(q, chave)) hits.add(chave);
+  }
+  if (hits.size > 0) return hits;
   if (q.length < SUBSTRING_MIN) return hits;
   for (const chave of catalogo.keys()) {
-    if (chave.includes(q)) hits.add(chave);
+    if (casaPrefixoNomeOficial(q, chave)) hits.add(chave);
   }
   return hits;
 }

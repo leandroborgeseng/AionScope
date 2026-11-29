@@ -32,6 +32,21 @@ export function startOfMonthISO(date = nowInSaoPaulo()): string {
   return format(new Date(date.getFullYear(), date.getMonth(), 1), "yyyy-MM-dd");
 }
 
+/** 1º de janeiro do ano de `date` (relógio de Brasília). */
+export function startOfYearISO(date = nowInSaoPaulo()): string {
+  return format(new Date(date.getFullYear(), 0, 1), "yyyy-MM-dd");
+}
+
+/** 31 de dezembro do ano seguinte ao de `date` (relógio de Brasília). */
+export function endOfNextYearISO(date = nowInSaoPaulo()): string {
+  return format(new Date(date.getFullYear() + 1, 11, 31), "yyyy-MM-dd");
+}
+
+/** Janela do cronograma que o agendador renova: ano atual + o próximo. */
+export function janelaCronogramaAgendada(date = nowInSaoPaulo()) {
+  return { from: startOfYearISO(date), to: endOfNextYearISO(date) };
+}
+
 export function toApiDateTime(isoDate: string, endOfDay = false): string {
   return endOfDay ? `${isoDate}T23:59:59` : `${isoDate}T00:00:00`;
 }

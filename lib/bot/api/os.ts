@@ -8,6 +8,7 @@ import { chaveTag } from "@/lib/pbi/cronograma-datas";
 import type { OsAnaliticoItem } from "@/lib/pbi/types";
 import { isOsCancelada, osFechamentoDate } from "@/lib/pbi/volume-ec";
 import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
+import { carregarNomesSetorBot } from "./catalogo-setor";
 import { casaRegistroComVinculo } from "./setor-usuario";
 import { listarApelidos } from "./apelidos";
 import { camposEtapa, indiceEtapa } from "./andamento";
@@ -95,9 +96,10 @@ export function consultarOsAbertas(request: Request, usuarioId: string, agora = 
   const copia = lerLista("os-analitico", agora.getTime());
   if (!copia.ok) return copiaIndisponivel(copia.motivo, copia.motivo === "expirada" ? copia : undefined);
   const noEscopo = (copia.itens as OsAnaliticoItem[]).filter((item) => oficinaNoEscopoBot(item.Oficina));
+  const catalogo = carregarNomesSetorBot(agora.getTime());
   const nomesBusca = restrito
-    ? noEscopo.filter((item) => casaRegistroComVinculo(item, ctx.vinculos)).map((item) => item.Setor)
-    : noEscopo.map((item) => item.Setor);
+    ? catalogo.nomes.filter((nome) => casaRegistroComVinculo({ Setor: nome ?? "" }, ctx.vinculos))
+    : catalogo.nomes;
   const decisao = assistencial
     ? ({ tipo: "chaves", chaves: new Set<string>() } as const)
     : decidirSetor({
@@ -252,12 +254,13 @@ export function consultarOsPorSetor(request: Request, usuarioId: string, agora =
   const copia = lerLista("os-analitico", agora.getTime());
   if (!copia.ok) return copiaIndisponivel(copia.motivo, copia.motivo === "expirada" ? copia : undefined);
   const itens = (copia.itens as OsAnaliticoItem[]).filter(corretivaEc);
+  const catalogo = carregarNomesSetorBot(agora.getTime());
   const decisao = decidirSetor({
     assistencial: papelAssistencial(ctx.papel),
     gestao: papelGestao(ctx.papel),
     vinculos: ctx.setores,
     consulta: params.get("setor")?.trim() ?? "",
-    nomesNaCopia: itens.map((item) => item.Setor),
+    nomesNaCopia: catalogo.nomes,
     modo: "lista",
     apelidos: listarApelidos(),
   });
