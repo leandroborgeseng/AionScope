@@ -10,6 +10,7 @@ import { casaPrefixoNomeOficial } from "@/lib/bot/api/setor-match";
 import type { VinculoSetor } from "@/lib/bot/api/setor-usuario";
 import { papelAssistencial, papelGestao } from "@/lib/bot/api/acesso";
 import { getDb } from "@/lib/db/client";
+import { TERMOS_CORRETIVA, TERMOS_EQUIPAMENTO } from "./termos-equipamento";
 import { TERMOS_EC } from "./termos-ec";
 
 type SetorCatalogo = { codigo: string; nome: string; chave: string; token: string };
@@ -81,6 +82,19 @@ const OS_COM_NUMERO = /(?:^|[^A-Z0-9])O\.?\s*S\.?\s*(?:N[º°O.]?\s*)?\d+/;
 const TAG_COM_CODIGO = /(?:^|[^A-Z0-9])(?:TAG|PATRIMONIO)\s+[A-Z0-9-]*\d[A-Z0-9-]*/;
 /** Código no formato HSJ-02932, sem a palavra TAG. */
 const CODIGO_TAG = /(?:^|[^A-Z0-9])[A-Z]{2,6}-\d{3,}(?=[^A-Z0-9]|$)/;
+
+function contemPalavraInteira(texto: string, termo: string) {
+  const chave = normalizarChave(termo);
+  if (!chave) return false;
+  return contemFrase(texto, chave);
+}
+
+function temEquipamentoOuCorretiva(texto: string) {
+  return (
+    TERMOS_EQUIPAMENTO.some((termo) => contemPalavraInteira(texto, termo)) ||
+    TERMOS_CORRETIVA.some((termo) => contemPalavraInteira(texto, termo))
+  );
+}
 
 function temOsComNumero(texto: string) {
   return OS_COM_NUMERO.test(texto);
@@ -177,6 +191,7 @@ export function temSinalEc(pergunta: string) {
   if (!texto) return false;
   if (temOsComNumero(texto) || temTagComCodigo(texto)) return true;
   if (TERMOS_EC.some((termo) => contemTermo(texto, termo))) return true;
+  if (temEquipamentoOuCorretiva(texto)) return true;
   return setorComNome(texto);
 }
 

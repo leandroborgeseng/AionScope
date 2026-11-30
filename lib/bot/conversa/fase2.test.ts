@@ -598,3 +598,33 @@ test("A1 artigo os, setor sozinho e nome de setor ficam fora de escopo", async (
     assert.equal(json.permitido, true, pergunta);
   }
 });
+
+test("M1 equipamento e corretiva passam e o artigo os continua fora", async () => {
+  pessoa("+55 11 90000-0121");
+  const dentro = [
+    "a bomba de infusão do leito 3 parou",
+    "o desfibrilador está com defeito",
+    "o monitor quebrou",
+    "abri um chamado pro ventilador",
+  ];
+  for (const pergunta of dentro) {
+    const resposta = await triagem.POST(pedidoTriagem("+55 11 90000-0121", pergunta));
+    const json = (await resposta.json()) as { decisao: string; permitido: boolean };
+    assert.equal(json.decisao, "permitido", pergunta);
+    assert.equal(json.permitido, true, pergunta);
+  }
+  const fora = [
+    "previsão do tempo para os próximos dias",
+    "me conta uma piada sobre os médicos",
+    "escreve um e-mail para os diretores",
+    "faz um poema sobre o setor",
+    "quem ganhou a eleição na farmacia",
+    "o monitoramento da previsão do tempo",
+  ];
+  for (const pergunta of fora) {
+    const resposta = await triagem.POST(pedidoTriagem("+55 11 90000-0121", pergunta));
+    const json = (await resposta.json()) as { decisao: string; bloqueio: string };
+    assert.equal(json.decisao, "fora_escopo", pergunta);
+    assert.equal(json.bloqueio, "guardrail", pergunta);
+  }
+});
