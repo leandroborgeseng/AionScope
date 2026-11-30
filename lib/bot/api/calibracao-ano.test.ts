@@ -62,7 +62,11 @@ test("dezembro fica em 2026 e janeiro seguinte sai como 2027-01", async () => {
     )
     .run(
       JSON.stringify({
-        data: [plano("ZZ-DEZ", "15/12/2026", ""), plano("ZZ-JAN", "15/01/2027", "Anual")],
+        data: [
+          plano("ZZ-DEZ", "15/12/2026", ""),
+          plano("ZZ-JAN", "15/01/2027", "Anual"),
+          plano("ZZ-SOLTO", "10/01/2027", ""),
+        ],
       }),
       agora,
       agora,
@@ -79,6 +83,6 @@ test("dezembro fica em 2026 e janeiro seguinte sai como 2027-01", async () => {
   assert.equal(json.ano, 2026);
   assert.deepEqual(json.meses, [
     { mes: "2026-12", equipamentos: 1 },
-    { mes: "2027-01", equipamentos: 1 },
+    { mes: "2027-01", equipamentos: 2 },
   ]);
 });

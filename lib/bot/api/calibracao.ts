@@ -100,13 +100,19 @@ function mesesDoSetor(
       });
       const chave = chaveEquipamento(item, indice);
       const ancora = parsePbiDate(item.ProximaRealizacao) ?? parsePbiDate(item.DataDaUltima);
-      for (const mes of meses) {
-        if (mes < 0 || mes > 11) continue;
-        const anoMes = ancora && ancora.getFullYear() === ano + 1 && ancora.getMonth() === mes ? ano + 1 : ano;
-        const rotulo = `${anoMes}-${String(mes + 1).padStart(2, "0")}`;
+      const marcar = (rotulo: string) => {
         const grupo = porMes.get(rotulo) ?? new Set<string>();
         grupo.add(chave);
         porMes.set(rotulo, grupo);
+      };
+      for (const mes of meses) {
+        if (mes < 0 || mes > 11) continue;
+        const anoMes = ancora && ancora.getFullYear() === ano + 1 && ancora.getMonth() === mes ? ano + 1 : ano;
+        marcar(`${anoMes}-${String(mes + 1).padStart(2, "0")}`);
+      }
+      const intervalo = parsePeriodicidadeMeses(item.Perioridicade);
+      if ((intervalo == null || intervalo <= 0) && ancora && (ancora.getFullYear() === ano || ancora.getFullYear() === ano + 1)) {
+        marcar(`${ancora.getFullYear()}-${String(ancora.getMonth() + 1).padStart(2, "0")}`);
       }
     });
   }
