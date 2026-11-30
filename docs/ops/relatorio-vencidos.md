@@ -9,7 +9,7 @@ Toda terça, das 09:00 às 09:59 em `America/Sao_Paulo`, o mesmo agendador da c�
 | Variável | Uso |
 | --- | --- |
 | `RELATORIO_VENCIDOS_ATIVO` | Só a string exata `true` envia. Ausente, `false`, `TRUE`, `1`, ` true` e `yes` não enviam e não gravam auditoria. |
-| `RELATORIO_VENCIDOS_DESTINO` | Único destino. O código não aceita outro número. Vazio ou inválido: não envia. |
+| `RELATORIO_VENCIDOS_DESTINO` | Único destino: celular do Brasil, `55` + DDD válido + `9` + 8 dígitos. Outro número, fixo ou texto inválido: não envia e a auditoria guarda só o motivo, sem o número. |
 | `AIONSCOPE_WHATSAPP_URL` | POST da Cloud API. Ex.: `https://graph.facebook.com/v21.0/PHONE_NUMBER_ID/messages`. Sem id real no git. |
 | `AIONSCOPE_WHATSAPP_TOKEN` | Bearer. Só no ambiente. |
 

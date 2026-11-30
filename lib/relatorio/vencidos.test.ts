@@ -421,6 +421,34 @@ test("M-2: a flag só liga com exatamente true", async () => {
   assert.equal(chamadas.length, 1);
 });
 
+test("B-3: destino que não é celular BR com DDD não envia e a auditoria não guarda o número", async () => {
+  gravarCenario();
+  ligarEnvio();
+  const chamadas: string[] = [];
+  const enviar = async (destino: string) => {
+    chamadas.push(destino);
+    return { ok: true as const };
+  };
+  const invalidos = ["12345678", "08001234567", "abc", "551133334444", "11900001234", "+5511900001234,+5511988887777"];
+  for (const ruim of invalidos) {
+    getDb().prepare("DELETE FROM relatorio_vencidos_envio").run();
+    process.env.RELATORIO_VENCIDOS_DESTINO = ruim;
+    const resultado = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+    assert.equal(resultado.enviou, false, ruim);
+    if (!resultado.enviou) assert.equal(resultado.motivo, "sem_destino", ruim);
+    const linha = linhasEnvio()[0];
+    assert.equal(linha?.status, "erro", ruim);
+    assert.equal(linha?.telefone_mascarado, "***-****-****", ruim);
+    assert.equal(/\d/.test(linha?.erro ?? "x"), false, ruim);
+    assert.match(linha?.erro ?? "", /inválido/);
+    const bruto = JSON.stringify(linhasEnvio());
+    assert.equal(bruto.includes(ruim), false, ruim);
+    const digitos = ruim.replace(/\D/g, "");
+    if (digitos.length >= 4) assert.equal(bruto.includes(digitos), false, ruim);
+  }
+  assert.equal(chamadas.length, 0);
+});
+
 test("só envia para RELATORIO_VENCIDOS_DESTINO", async () => {
   gravarCenario();
   ligarEnvio();
