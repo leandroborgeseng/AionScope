@@ -1,6 +1,6 @@
 /**
  * Liga e limites da conversa. Valor vazio, não numérico ou <= 0 cai no padrão.
- * A flag ausente ou diferente de true/1 deixa a triagem desligada.
+ * A flag ausente ou diferente de true/1 deixa a triagem e o registro da resposta desligados.
  */
 
 export const ENV_CONVERSA_ATIVA = "AIONSCOPE_BOT_CONVERSA_ATIVA";

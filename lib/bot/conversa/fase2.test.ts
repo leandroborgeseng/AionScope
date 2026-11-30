@@ -150,12 +150,13 @@ test("textos aprovados são literais", () => {
   assert.equal(MSG_BOT_SEM_RESPOSTA, "sem resposta");
   assert.equal(MSG_BOT_FORA_ESCOPO.includes(FORA_ANTIGO), false);
   assert.equal(MSG_BOT_LIMITE.includes("a partir de"), false);
-  assert.equal(TERMOS_EC.includes("os"), false);
-  assert.equal(TERMOS_EC.includes("ordem de servico"), true);
-  assert.equal(TERMOS_EC.includes("setor"), false);
-  assert.equal(TERMOS_EC.includes("tag"), false);
-  assert.equal(TERMOS_EC.includes("preventiva"), true);
-  assert.equal(TERMOS_EC.includes("seguranca eletrica"), true);
+  const termos = TERMOS_EC as readonly string[];
+  assert.equal(termos.includes("os"), false);
+  assert.equal(termos.includes("ordem de servico"), true);
+  assert.equal(termos.includes("setor"), false);
+  assert.equal(termos.includes("tag"), false);
+  assert.equal(termos.includes("preventiva"), true);
+  assert.equal(termos.includes("seguranca eletrica"), true);
 });
 
 test("F2-A1 flag desligada responde 503 e não grava", async () => {
@@ -627,4 +628,41 @@ test("M1 equipamento e corretiva passam e o artigo os continua fora", async () =
     assert.equal(json.decisao, "fora_escopo", pergunta);
     assert.equal(json.bloqueio, "guardrail", pergunta);
   }
+});
+
+test("B3 resposta com flag desligada responde 503 e não grava", async () => {
+  pessoa("+55 11 90000-0122");
+  const criada = await triagem.POST(pedidoTriagem("+55 11 90000-0122", "status da OS 1234"));
+  const registroId = ((await criada.json()) as { registroId: string }).registroId;
+  const linha = () =>
+    getDb()
+      .prepare("SELECT resposta, respondida_em, tokens_entrada, tokens_saida, modelo FROM bot_conversa WHERE id = ?")
+      .get(registroId);
+  const antes = linha();
+  const auditoria = (getDb().prepare("SELECT COUNT(*) n FROM bot_api_auditoria").get() as { n: number }).n;
+
+  delete process.env[ENV_CONVERSA_ATIVA];
+  const ausente = await respostaRota.POST(pedidoResposta(registroId, corpoResposta()), {
+    params: Promise.resolve({ registroId }),
+  });
+  const jsonAusente = (await ausente.json()) as { decisao: string; message: string };
+  assert.equal(ausente.status, 503);
+  assert.equal(jsonAusente.decisao, "desativado");
+  assert.equal(jsonAusente.message, MSG_BOT_DESATIVADO);
+
+  process.env[ENV_CONVERSA_ATIVA] = "false";
+  const falso = await respostaRota.POST(pedidoResposta(registroId, corpoResposta({ resposta: "outra resposta ZZTESTE" })), {
+    params: Promise.resolve({ registroId }),
+  });
+  const jsonFalso = (await falso.json()) as { decisao: string; message: string };
+  assert.equal(falso.status, 503);
+  assert.equal(jsonFalso.decisao, "desativado");
+  assert.equal(jsonFalso.message, MSG_BOT_DESATIVADO);
+  assert.deepEqual(linha(), antes);
+  assert.equal((getDb().prepare("SELECT COUNT(*) n FROM bot_api_auditoria").get() as { n: number }).n, auditoria);
+
+  process.env[ENV_CONVERSA_ATIVA] = "true";
+  const ok = await respostaRota.POST(pedidoResposta(registroId, corpoResposta()), { params: Promise.resolve({ registroId }) });
+  assert.equal(ok.status, 200);
+  assert.equal((linha() as { resposta: string }).resposta.includes("OS 12345"), true);
 });

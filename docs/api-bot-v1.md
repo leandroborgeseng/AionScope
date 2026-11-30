@@ -12,7 +12,7 @@ O cookie do painel não entra aqui. `/api/cadastros/bot-usuarios` continua exigi
 | `AIONSCOPE_BOT_AJUDA_EFFORT_CALIBRACAO` | Texto de `comoConsultarNoEffort`. Vazia ou ausente, o campo vem `null`. |
 | `AIONSCOPE_BOT_LIMITE` | Chamadas por janela, por token e por pessoa. Padrão 600. Em `/health` o limite é só do token. A triagem também consome esta cota técnica. |
 | `AIONSCOPE_BOT_LIMITE_MS` | Janela em milissegundos. Padrão 60000. |
-| `AIONSCOPE_BOT_CONVERSA_ATIVA` | Liga a triagem. Ausente ou diferente de `true`/`1`, `POST /conversa/triagem` responde 503 `desativado` e não grava nada. Padrão desligado. Os GET da v1 não mudam. |
+| `AIONSCOPE_BOT_CONVERSA_ATIVA` | Liga a triagem e o registro da resposta. Ausente ou diferente de `true`/`1`, os dois POST de `/conversa` respondem 503 `desativado` e não gravam nada. Padrão desligado. Os GET da v1 não mudam. |
 | `AIONSCOPE_BOT_PERGUNTAS_HORA` | Perguntas com decisão `permitido` por pessoa, na última hora. Padrão 10. Vazio, não numérico ou `<= 0` cai no padrão. |
 | `AIONSCOPE_BOT_PERGUNTAS_DIA` | O mesmo, no dia de Brasília. Padrão 30. Valor inválido cai no padrão. |
 | `AIONSCOPE_BOT_CONVERSA_RETENCAO_DIAS` | Apaga conversas mais antigas que este prazo. Padrão 365. Valor inválido cai em 365. A limpeza roda no processo (subida e agendador), uma vez por dia. |
@@ -82,9 +82,9 @@ O consumidor (o atendimento do WhatsApp, fora deste repositório) chama a triage
 | Rota | Resposta |
 | --- | --- |
 | `POST /api/bot/v1/conversa/triagem` | Corpo `{ "telefone", "pergunta" }`. Decisão `permitido`, `fora_escopo`, `limite`, `nao_cadastrado` ou `desativado`. Sem Bearer, 401. |
-| `POST /api/bot/v1/conversa/{registroId}/resposta` | Corpo `{ "resposta", "respondidaEm", "tokensEntrada", "tokensSaida", "modelo" }`. Uma vez por registro do mesmo dia. A segunda chamada é 409. Id inexistente ou de outro dia (Brasília) é 404. Token que não é inteiro é 400. |
+| `POST /api/bot/v1/conversa/{registroId}/resposta` | Corpo `{ "resposta", "respondidaEm", "tokensEntrada", "tokensSaida", "modelo" }`. Uma vez por registro do mesmo dia. A segunda chamada é 409. Id inexistente ou de outro dia (Brasília) é 404. Token que não é inteiro é 400. Com a flag desligada, 503 `desativado` e não grava. |
 
-`permitido` devolve `registroId`, `setores` e `permissoes`. Bloqueio grava a pergunta já mascarada e devolve `registroId` e a mensagem padrão. `nao_cadastrado` não grava a pergunta (não há titular): só soma um contador, sem telefone e sem texto. Com a flag desligada, a triagem responde 503 e não grava linha.
+`permitido` devolve `registroId`, `setores` e `permissoes`. Bloqueio grava a pergunta já mascarada e devolve `registroId` e a mensagem padrão. `nao_cadastrado` não grava a pergunta (não há titular): só soma um contador, sem telefone e sem texto. Com a flag desligada, a triagem e o registro da resposta respondem 503 e não gravam.
 
 Saudação ou "ajuda" sozinha devolve o menu fixo, com `permitido: false`, `bloqueio: "nenhum"` e `tipo: "menu"`. Não conta no limite. Recusa (`fora_escopo`, inclusive `bloqueio` `guardrail` e `permissao`) também não conta. Contam só as perguntas com decisão `permitido`. O limite sai do histórico gravado e sobrevive a restart e deploy.
 
@@ -194,6 +194,6 @@ Cada resposta de dado traz `fetchedAt` (ISO) e `idadeSegundos`, exceto o pedido 
 | 405 | POST, PUT, PATCH e DELETE nas rotas de leitura, com Bearer válido. Cabeçalho `Allow: GET`. Em `/conversa/*`, GET, PUT, PATCH e DELETE com Bearer válido. Cabeçalho `Allow: POST`. |
 | 409 | Segunda gravação da resposta no mesmo registro. |
 | 429 | Limite técnico do token ou da pessoa (600/min). Cabeçalho `Retry-After` em segundos. O limite de perguntas (10/h e 30/dia) não usa este código: a triagem responde 200 com `decisao: "limite"`. |
-| 503 | Token não configurado ("API desativada."), cópia ausente/vencida, ou triagem com `AIONSCOPE_BOT_CONVERSA_ATIVA` desligada (`decisao: "desativado"`). |
+| 503 | Token não configurado ("API desativada."), cópia ausente/vencida, ou triagem e registro da resposta com `AIONSCOPE_BOT_CONVERSA_ATIVA` desligada (`decisao: "desativado"`). |
 
 Não saem valor em R$, endereço, CEP, anexo nem e-mail de cadastro. Texto livre de ocorrência não sai como campo próprio. `solicitacao`, quando sai, é o recorte mascarado acima. A auditoria guarda rota, hash da query, telefone mascarado, status e latência. Não guarda o corpo. Chamada sem Bearer ou com Bearer inválido (401, 405 de método sem token e 503 "API desativada.") não grava linha: só entra num contador em memória, com no máximo um log por minuto. POST, PUT, PATCH e DELETE sem Bearer nas rotas de leitura continuam 405 com `Allow: GET`, mas não gravam auditoria. Em `/conversa/*`, POST sem Bearer é 401 e não grava a pergunta.
