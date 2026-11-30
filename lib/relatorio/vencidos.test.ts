@@ -328,6 +328,60 @@ test("lista vazia diz que está em dia e a mensagem longa parte sem cortar item"
   for (const parte of real) assert.ok(parte.length <= LIMITE_WHATSAPP);
 });
 
+test("M-3: cada continuação repete o cabeçalho do setor", () => {
+  const vencidos = Array.from({ length: 8 }, (_, i) => ({
+    setor: "UTI ZZTESTE",
+    patrimonio: `PAT-ZZ-${i}`,
+    equipamento: "Bomba de infusao ZZ",
+    tipo: "Preventiva" as const,
+    dias: 12,
+  }));
+  const partes = montarPartes({ vencidos, fora: [] }, TERCA_09_BRT, 360);
+  assert.ok(partes.length > 1);
+  for (let i = 1; i < partes.length; i++) {
+    const linhas = partes[i]!.split("\n");
+    const indice = linhas.findIndex((linha) => linha.startsWith("*Parte"));
+    const seguinte = linhas.slice(indice + 1).find((linha) => linha.trim() !== "");
+    assert.equal(seguinte, "▪️ *UTI ZZTESTE* (cont.)");
+  }
+  assert.equal(partes[0]?.includes("(cont.)"), false);
+});
+
+test("B-2: linha maior que 4096 é quebrada e nenhuma parte passa do limite", () => {
+  const nome = `${"Ω".repeat(2000)}😀${"Ω".repeat(3000)}`;
+  const partes = montarPartes(
+    {
+      vencidos: [
+        { setor: "UTI ZZTESTE", patrimonio: "PAT-ZZ-1", equipamento: nome, tipo: "Preventiva", dias: 4 },
+      ],
+      fora: [],
+    },
+    TERCA_09_BRT,
+  );
+  assert.ok(partes.length > 1);
+  let omegas = 0;
+  let emojis = 0;
+  for (const parte of partes) {
+    assert.ok(parte.length <= LIMITE_WHATSAPP, String(parte.length));
+    for (let i = 0; i < parte.length; i++) {
+      const codigo = parte.charCodeAt(i);
+      const alto = codigo >= 0xd800 && codigo <= 0xdbff;
+      const baixo = codigo >= 0xdc00 && codigo <= 0xdfff;
+      if (alto) {
+        const par = parte.charCodeAt(i + 1);
+        assert.ok(par >= 0xdc00 && par <= 0xdfff);
+        i += 1;
+      } else {
+        assert.equal(baixo, false);
+      }
+    }
+    omegas += parte.split("Ω").length - 1;
+    emojis += parte.split("😀").length - 1;
+  }
+  assert.equal(omegas, 5000);
+  assert.equal(emojis, 1);
+});
+
 test("flag desligada não envia e não grava", async () => {
   gravarCenario();
   const chamadas: string[] = [];
