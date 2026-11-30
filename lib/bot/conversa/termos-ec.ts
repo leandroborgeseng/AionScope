@@ -4,10 +4,7 @@
  * Revisão prevista junto do histórico com bloqueio=guardrail.
  */
 export const TERMOS_EC = [
-  "os",
   "ordem de servico",
-  "tag",
-  "patrimonio",
   "equipamento",
   "equipamentos",
   "manutencao",
@@ -19,6 +16,4 @@ export const TERMOS_EC = [
   "seguranca eletrica",
   "tse",
   "cronograma",
-  "setor",
-  "setores",
 ] as const;

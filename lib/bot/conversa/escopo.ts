@@ -1,6 +1,8 @@
 /**
- * Guardrail por regra: termo de Engenharia Clínica, número de OS, TAG
- * ou nome/apelido de setor do cadastro. Sem chamada a modelo.
+ * Guardrail por regra, sem chamada a modelo.
+ * OS só com número. TAG e patrimônio só com código.
+ * "setor" só junto do nome completo do catálogo. O nome sozinho,
+ * ou só o primeiro nome, não libera.
  */
 import { listarApelidos } from "@/lib/bot/api/apelidos";
 import { normalizarChave } from "@/lib/bot/api/chave";
@@ -71,6 +73,35 @@ function contemTermo(texto: string, termo: string) {
   if (chave.includes(" ")) return contemFrase(texto, chave);
   if (chave.length <= 3) return contemFrase(texto, chave);
   return new RegExp(`(^|[^A-Z0-9])${escapar(chave)}`).test(texto);
+}
+
+/** "OS 1234", "os 1234", "O.S. 1234", "OS nº 1234". O artigo "os" não entra. */
+const OS_COM_NUMERO = /(?:^|[^A-Z0-9])O\.?\s*S\.?\s*(?:N[º°O.]?\s*)?\d+/;
+/** "TAG 0045" ou "patrimônio 8891". "tag de natal" não tem dígito. */
+const TAG_COM_CODIGO = /(?:^|[^A-Z0-9])(?:TAG|PATRIMONIO)\s+[A-Z0-9-]*\d[A-Z0-9-]*/;
+/** Código no formato HSJ-02932, sem a palavra TAG. */
+const CODIGO_TAG = /(?:^|[^A-Z0-9])[A-Z]{2,6}-\d{3,}(?=[^A-Z0-9]|$)/;
+
+function temOsComNumero(texto: string) {
+  return OS_COM_NUMERO.test(texto);
+}
+
+function temTagComCodigo(texto: string) {
+  return TAG_COM_CODIGO.test(texto) || CODIGO_TAG.test(texto);
+}
+
+/** A palavra setor/setores e o nome completo (ou apelido) de um setor ativo. */
+function setorComNome(texto: string) {
+  if (!contemFrase(texto, "SETOR") && !contemFrase(texto, "SETORES")) return false;
+  const setores = catalogo();
+  if (setores.some((setor) => contemFrase(texto, setor.chave))) return true;
+  for (const apelido of listarApelidos()) {
+    const ap = normalizarChave(apelido.apelido);
+    if (ap.length < 2 || !contemFrase(texto, ap)) continue;
+    const alvo = normalizarChave(apelido.nome);
+    if (setores.some((setor) => setor.chave === alvo || casaPrefixoNomeOficial(alvo, setor.chave))) return true;
+  }
+  return false;
 }
 
 function catalogo(): SetorCatalogo[] {
@@ -144,8 +175,9 @@ export function ehMenu(pergunta: string) {
 export function temSinalEc(pergunta: string) {
   const texto = chavePergunta(pergunta);
   if (!texto) return false;
+  if (temOsComNumero(texto) || temTagComCodigo(texto)) return true;
   if (TERMOS_EC.some((termo) => contemTermo(texto, termo))) return true;
-  return citados(texto, catalogo()).length > 0;
+  return setorComNome(texto);
 }
 
 /**

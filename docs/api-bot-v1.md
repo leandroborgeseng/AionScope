@@ -96,7 +96,7 @@ Mensagens, sem variação:
 - desativado: "O atendimento automático está indisponível no momento. Se for urgente, fale com a Engenharia Clínica."
 - setor fora do cadastro: "Esse setor não está no seu cadastro." (`bloqueio: "permissao"`, decisão `fora_escopo`)
 
-A lista de termos do guardrail fica em `lib/bot/conversa/termos-ec.ts`. Não vai para variável de ambiente.
+A lista de termos do guardrail fica em `lib/bot/conversa/termos-ec.ts`. Não vai para variável de ambiente. OS só conta com número (`OS 1234`, `os 1234`, `O.S. 1234`, `OS nº 1234`) ou na frase "ordem de serviço". TAG e patrimônio só contam com código (`TAG 0045`, `HSJ-02932`). A palavra setor só conta junto do nome completo de um setor do catálogo; o nome sozinho, ou só o primeiro nome, não libera.
 
 O histórico do admin é `GET /api/cadastros/bot-conversas` (sessão de administrador, não o Bearer do bot). Filtros `de`, `ate` (dia de Brasília), `setor`, `pessoa` (id ou nome) e `bloqueio`. Página em `pagina` e `limite` (1 a 100, padrão 20). Cada linha traz telefone mascarado, nome, setor do momento, hora da pergunta, pergunta, resposta, hora da resposta, tempo, tokens e bloqueio. Sem resposta em 10 minutos, o campo resposta é "sem resposta". Sem sessão, 401. Cookie que não é admin, 403. Abrir a lista grava auditoria sem o corpo. Revelar o número usa a rota já existente do cadastro, com a auditoria de sempre.
 

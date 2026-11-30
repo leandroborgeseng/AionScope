@@ -150,7 +150,10 @@ test("textos aprovados são literais", () => {
   assert.equal(MSG_BOT_SEM_RESPOSTA, "sem resposta");
   assert.equal(MSG_BOT_FORA_ESCOPO.includes(FORA_ANTIGO), false);
   assert.equal(MSG_BOT_LIMITE.includes("a partir de"), false);
-  assert.equal(TERMOS_EC.includes("os"), true);
+  assert.equal(TERMOS_EC.includes("os"), false);
+  assert.equal(TERMOS_EC.includes("ordem de servico"), true);
+  assert.equal(TERMOS_EC.includes("setor"), false);
+  assert.equal(TERMOS_EC.includes("tag"), false);
   assert.equal(TERMOS_EC.includes("preventiva"), true);
   assert.equal(TERMOS_EC.includes("seguranca eletrica"), true);
 });
@@ -560,4 +563,38 @@ test("F2-A11 POST 405 nas outras rotas, 401 sem Bearer e migration idempotente",
   aplicarMigration022BotConversa(getDb());
   const n = getDb().prepare("SELECT COUNT(*) n FROM schema_migrations WHERE name = '022_bot_conversa'").get() as { n: number };
   assert.equal(n.n, 1);
+});
+
+test("A1 artigo os, setor sozinho e nome de setor ficam fora de escopo", async () => {
+  pessoa("+55 11 90000-0120");
+  const fora = [
+    "previsão do tempo para os próximos dias",
+    "me conta uma piada sobre os médicos",
+    "escreve um e-mail para os diretores",
+    "faz um poema sobre o setor",
+    "quem ganhou a eleição na farmacia",
+  ];
+  for (const pergunta of fora) {
+    const resposta = await triagem.POST(pedidoTriagem("+55 11 90000-0120", pergunta));
+    const json = (await resposta.json()) as { decisao: string; bloqueio: string; message: string };
+    assert.equal(json.decisao, "fora_escopo", pergunta);
+    assert.equal(json.bloqueio, "guardrail", pergunta);
+    assert.equal(json.message, MSG_BOT_FORA_ESCOPO, pergunta);
+  }
+  const dentro = [
+    "status da OS 1234",
+    "os 1234",
+    "O.S. 1234",
+    "OS nº 1234",
+    "quando calibra o monitor da UTI",
+    "TAG 0045 tem preventiva?",
+    "HSJ-02932",
+    "ordem de serviço do setor UTI ZZTESTE",
+  ];
+  for (const pergunta of dentro) {
+    const resposta = await triagem.POST(pedidoTriagem("+55 11 90000-0120", pergunta));
+    const json = (await resposta.json()) as { decisao: string; permitido: boolean };
+    assert.equal(json.decisao, "permitido", pergunta);
+    assert.equal(json.permitido, true, pergunta);
+  }
 });
