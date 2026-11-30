@@ -15,6 +15,7 @@ import { nomesSetorNaCopia } from "./catalogo-setor";
 import { normalizarChave } from "./chave";
 import { lerLista } from "./copia";
 import { cronogramaNoEscopoBot } from "./escopo";
+import { recortarParaSetor } from "./recorte-setor";
 import { copiaIndisponivel, json } from "./http";
 import { decidirSetor, nomeDaChave, respostaDecisaoSetor } from "./setor-match";
 
@@ -38,7 +39,12 @@ function ehCalibracao(item: CronogramaItem) {
   return classeCronogramaBot(item) === "Calibração";
 }
 
-function equipamentosDoSetor(itens: CronogramaItem[], aceita: (item: CronogramaItem) => boolean, agora: Date) {
+function equipamentosDoSetor(
+  itens: CronogramaItem[],
+  aceita: (item: CronogramaItem) => boolean,
+  agora: Date,
+  restringirSetor: boolean,
+) {
   const grupos = new Map<string, CronogramaItem[]>();
   const nomes = new Map<string, { tag: string; equipamento: string }>();
   itens.forEach((item, indice) => {
@@ -53,18 +59,26 @@ function equipamentosDoSetor(itens: CronogramaItem[], aceita: (item: CronogramaI
   });
   return [...grupos.entries()]
     .map(([chave, linhas]) => {
-      const datas = datasPorTipo(linhas, agora);
+      const recorte = recortarParaSetor(datasPorTipo(linhas, agora), true, restringirSetor);
+      if (!recorte || (restringirSetor && !recorte.calibracao.proxima)) return null;
       const nome = nomes.get(chave)!;
       return {
         tag: nome.tag,
         equipamento: nome.equipamento,
-        ...datasPublicas(datas.calibracao),
+        ...datasPublicas(recorte.calibracao),
       };
     })
+    .filter((linha) => linha != null)
     .sort((a, b) => a.tag.localeCompare(b.tag, "pt-BR") || a.equipamento.localeCompare(b.equipamento, "pt-BR"));
 }
 
-function mesesDoSetor(itens: CronogramaItem[], aceita: (item: CronogramaItem) => boolean, ano: number) {
+function mesesDoSetor(
+  itens: CronogramaItem[],
+  aceita: (item: CronogramaItem) => boolean,
+  ano: number,
+  agora: Date,
+  restringirSetor: boolean,
+) {
   const porMes = new Map<number, Set<string>>();
   const grupos = new Map<string, CronogramaItem[]>();
   itens.forEach((item, indice) => {
@@ -74,9 +88,9 @@ function mesesDoSetor(itens: CronogramaItem[], aceita: (item: CronogramaItem) =>
     grupo.push(item);
     grupos.set(chave, grupo);
   });
-  const agora = nowInSaoPaulo();
   for (const linhas of grupos.values()) {
-    if (!datasPorTipo(linhas, agora).calibracao.proxima) continue;
+    const recorte = recortarParaSetor(datasPorTipo(linhas, agora), true, restringirSetor);
+    if (!recorte?.calibracao.proxima) continue;
     linhas.forEach((item, indice) => {
       const meses = plannedMonthsInYear({
         proxima: parsePbiDate(item.ProximaRealizacao),
@@ -101,11 +115,11 @@ function mesesDoSetor(itens: CronogramaItem[], aceita: (item: CronogramaItem) =>
     }));
 }
 
-export function consultarCalibracao(request: Request, usuarioId: string) {
+export function consultarCalibracao(request: Request, usuarioId: string, agora = nowInSaoPaulo()) {
   const params = new URL(request.url).searchParams;
   const setor = params.get("setor")?.trim() ?? "";
   const anoBruto = params.get("ano")?.trim() ?? "";
-  const ano = anoBruto ? Number(anoBruto) : nowInSaoPaulo().getFullYear();
+  const ano = anoBruto ? Number(anoBruto) : agora.getFullYear();
   if (anoBruto && (!/^\d{4}$/.test(anoBruto) || ano < 2000 || ano > 2100)) {
     return json(400, { ok: false, message: "Ano inválido." });
   }
@@ -140,8 +154,8 @@ export function consultarCalibracao(request: Request, usuarioId: string) {
       status: "ok",
       setor: (nome.nome || nome.codigo).toLocaleUpperCase("pt-BR"),
       ano,
-      meses: mesesDoSetor(noSetor, aceita, ano),
-      equipamentos: equipamentosDoSetor(noSetor, aceita, nowInSaoPaulo()),
+      meses: mesesDoSetor(noSetor, aceita, ano, agora, true),
+      equipamentos: equipamentosDoSetor(noSetor, aceita, agora, true),
       ...base,
     });
   }
@@ -166,13 +180,14 @@ export function consultarCalibracao(request: Request, usuarioId: string) {
   }
   const chave = [...decisao.chaves][0]!;
   const aceita = (item: CronogramaItem) => normalizarChave(item.Setor) === chave;
+  const restringir = !gestao;
   return json(200, {
     ok: true,
     status: "ok",
     setor: nomeDaChave(chave, nomes),
     ano,
-    meses: mesesDoSetor(noSetor, aceita, ano),
-    equipamentos: equipamentosDoSetor(noSetor, aceita, nowInSaoPaulo()),
+    meses: mesesDoSetor(noSetor, aceita, ano, agora, restringir),
+    equipamentos: equipamentosDoSetor(noSetor, aceita, agora, restringir),
     ...base,
   });
 }

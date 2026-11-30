@@ -276,7 +276,7 @@ test("Centro Cirúrgico: corretiva, parque e datas de preventiva, TSE e calibra�
   assert.equal(planoSetor.ok, true);
   assert.equal(planoSetor.setor, NOME_CC);
   const tags = planoSetor.equipamentos.map((item) => item.tag).sort();
-  assert.equal(tags.includes("ZZ-PARQUE"), true);
+  assert.equal(tags.includes("ZZ-PARQUE"), false);
   assert.equal(tags.includes("ZZ-02932"), true);
   assert.equal(tags.includes("ZZ-AMB"), false);
   const bomba = planoSetor.equipamentos.find((item) => item.tag === "ZZ-02932");
@@ -286,8 +286,8 @@ test("Centro Cirúrgico: corretiva, parque e datas de preventiva, TSE e calibra�
   assert.notEqual(bomba.preventiva.proxima, null);
   assert.equal(bomba.tse.ultima, "01/02/2026");
   assert.notEqual(bomba.tse.proxima, null);
-  assert.equal(bomba.calibracao.ultima, "10/01/2026");
-  assert.equal(bomba.calibracao.proxima, "15/06/2026");
+  assert.equal(bomba.calibracao.ultima, null);
+  assert.equal(bomba.calibracao.proxima, null);
   assert.equal(JSON.stringify(planoSetor).includes("ZZOBS"), false);
 
   const ficha = await equipamento.GET(pedido("/api/bot/v1/equipamentos/ZZ-02932", TEL_CC), {
@@ -302,7 +302,7 @@ test("Centro Cirúrgico: corretiva, parque e datas de preventiva, TSE e calibra�
   };
   assert.notEqual(jsonFicha.preventiva.proxima, null);
   assert.notEqual(jsonFicha.tse.proxima, null);
-  assert.equal(jsonFicha.calibracao.proxima, "15/06/2026");
+  assert.equal(jsonFicha.calibracao.proxima, null);
   assert.notEqual(jsonFicha.proximaPreventiva, null);
   assert.match(jsonFicha.proximaPreventiva?.mes ?? "", /^\d{4}-\d{2}$/);
 
@@ -314,8 +314,8 @@ test("Centro Cirúrgico: corretiva, parque e datas de preventiva, TSE e calibra�
   };
   assert.equal(calib.status, "ok");
   assert.equal(calib.setor, NOME_CC);
-  assert.equal(calib.equipamentos.some((item) => item.tag === "ZZ-02932"), true);
-  assert.equal(calib.equipamentos.some((item) => item.tag === "ZZ-CAL"), true);
+  assert.equal(calib.equipamentos.some((item) => item.tag === "ZZ-02932"), false);
+  assert.equal(calib.equipamentos.some((item) => item.tag === "ZZ-CAL"), false);
   assert.equal(calib.equipamentos.some((item) => item.tag === "ZZ-AMB"), false);
 
   const exato = (await (
@@ -502,6 +502,16 @@ test("vínculo casa OS por código no fim e por nome normalizado; texto livre n�
   const jsonAla = (await daAla.json()) as { itens: Array<{ numero: string }> };
   assert.deepEqual(jsonAla.itens.map((item) => item.numero).sort(), ["2003", "2004"]);
 
+  gravar("cronograma", [
+    plano({
+      Setor: "ENDOSCOPIA ZZ",
+      Tag: "ZZ-ENDO",
+      Equipamento: "Endoscopio ZZ",
+      TipoDeManutencao: "Calibração",
+      PlanoDeManutencao: "CALIBRAÇÃO ZZ",
+      ProximaRealizacao: "15/06/2027",
+    }),
+  ]);
   const ficha = await equipamento.GET(pedido("/api/bot/v1/equipamentos/ZZ-ENDO", TEL_ENDO), {
     params: Promise.resolve({ tag: "ZZ-ENDO" }),
   });
@@ -530,8 +540,13 @@ test("ficha acha equipamento que só existe no parque", async () => {
   const ficha = await equipamento.GET(pedido("/api/bot/v1/equipamentos/ZZ-PARQUE", TEL_CC), {
     params: Promise.resolve({ tag: "ZZ-PARQUE" }),
   });
-  assert.equal(ficha.status, 200);
-  const json = (await ficha.json()) as { preventiva: { proxima: string | null }; equipamento: { tag: string } };
+  assert.equal(ficha.status, 404);
+  pessoa(TEL_GEST, "Diretoria/Gestão");
+  const gestao = await equipamento.GET(pedido("/api/bot/v1/equipamentos/ZZ-PARQUE", TEL_GEST), {
+    params: Promise.resolve({ tag: "ZZ-PARQUE" }),
+  });
+  assert.equal(gestao.status, 200);
+  const json = (await gestao.json()) as { preventiva: { proxima: string | null }; equipamento: { tag: string } };
   assert.equal(json.equipamento.tag, "ZZ-PARQUE");
   assert.equal(json.preventiva.proxima, null);
   const fora = await equipamento.GET(pedido("/api/bot/v1/equipamentos/ZZ-FORA", TEL_CC), {
