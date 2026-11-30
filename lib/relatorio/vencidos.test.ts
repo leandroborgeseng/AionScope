@@ -571,6 +571,38 @@ test("M-1: erro e reserva órfã tentam de novo; enviado e reserva recente não"
   assert.equal(linhasEnvio()[0]?.tentativas, 3);
 });
 
+test("B-6: partes grava o que foi enviado, não o total planejado", async () => {
+  const nome = "Bomba de infusao sintetica ZZTESTE com nome longo";
+  const parque = [];
+  const planos = [];
+  for (let i = 0; i < 80; i++) {
+    const tag = `ZZ-${String(i).padStart(4, "0")}`;
+    parque.push(equipamento({ Tag: tag, Patrimonio: `PAT-${tag}`, Equipamento: nome, Setor: "UTI ZZTESTE" }));
+    planos.push(plano({ Tag: tag, Equipamento: nome, Setor: "UTI ZZTESTE", ProximaRealizacao: "01/10/2026" }));
+  }
+  gravarCopia("equipamentos", parque);
+  gravarCopia("cronograma", planos);
+  ligarEnvio();
+  const previa = montarPrevia(TERCA_09_BRT);
+  assert.equal(previa.ok, true);
+  if (!previa.ok) return;
+  assert.ok(previa.partes.length > 1);
+  let enviadas = 0;
+  const resultado = await executarRelatorioVencidos({
+    agora: TERCA_09_BRT,
+    destino: OUTRO,
+    enviar: async () => {
+      enviadas += 1;
+      if (enviadas === 1) return { ok: true as const };
+      return { ok: false as const, erro: "caiu na segunda" };
+    },
+  });
+  assert.equal(resultado.enviou, false);
+  assert.equal(linhasEnvio()[0]?.status, "erro");
+  assert.equal(linhasEnvio()[0]?.partes, 1);
+  assert.notEqual(linhasEnvio()[0]?.partes, previa.partes.length);
+});
+
 test("auditoria guarda o telefone mascarado e o erro sem o número", async () => {
   gravarCenario();
   ligarEnvio();
@@ -582,7 +614,7 @@ test("auditoria guarda o telefone mascarado e o erro sem o número", async () =>
   assert.equal(linhas[0]?.slot, "2026-12-01");
   assert.equal(linhas[0]?.status, "erro");
   assert.equal(linhas[0]?.telefone_mascarado, "***-****-1234");
-  assert.equal(linhas[0]?.partes, 1);
+  assert.equal(linhas[0]?.partes, 0);
   const bruto = JSON.stringify(linhas);
   assert.equal(bruto.includes(digitosDestino(DESTINO)), false);
   assert.equal(bruto.includes(DESTINO), false);

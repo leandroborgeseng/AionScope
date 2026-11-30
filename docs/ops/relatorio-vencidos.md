@@ -25,4 +25,4 @@ A lista sai da cópia do cronograma e do parque (`pbi_cache`), a mesma fonte de 
 
 ## Auditoria
 
-A tabela `relatorio_vencidos_envio` (migration 023) guarda slot, data, quantidade de partes, status (`reservado`, `enviado`, `erro`) e o telefone mascarado (`***-****-1234`). Não há coluna para o número completo. A migration 022 continua reservada à conversa do bot.
+A tabela `relatorio_vencidos_envio` (migration 023) guarda slot, data, `partes` (quantas partes desta tentativa foram enviadas, não o total planejado), `tentativas`, status (`reservado`, `enviado`, `erro`) e o telefone mascarado (`***-****-1234`). Não há coluna para o número completo. A migration 022 continua reservada à conversa do bot. `lib/bot/whatsapp/enviar.ts` é o POST usado por este relatório; as rotas do bot não enviam mensagem.

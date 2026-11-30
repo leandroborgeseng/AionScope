@@ -1,6 +1,6 @@
 /**
  * Envio de texto pela API oficial do WhatsApp (Cloud API).
- * O bot e o relatório semanal usam esta função.
+ * Quem chama hoje é o relatório semanal. As rotas do bot não enviam mensagem.
  * URL e token ficam só no ambiente. Não há número de bot no código.
  */
 export const WHATSAPP_URL_ENV = "AIONSCOPE_WHATSAPP_URL";

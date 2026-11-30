@@ -135,14 +135,15 @@ export async function executarRelatorioVencidos(opts: OpcoesEnvio = {}): Promise
       tocarSlot(slot, new Date(Math.max(Date.now(), agora.getTime())));
       const resultado = await enviar(destino, parte);
       if (!resultado.ok) {
-        concluirEnvio(slot, previa.partes.length, "erro", erroSeguro(resultado.erro, destino), agora);
+        concluirEnvio(slot, enviadas, "erro", erroSeguro(resultado.erro, destino), agora);
         return { enviou: false, motivo: "erro", slot, erro: erroSeguro(resultado.erro, destino) };
       }
       enviadas += 1;
+      tocarSlot(slot, new Date(Math.max(Date.now(), agora.getTime())), enviadas);
     }
   } catch (err) {
     const mensagem = erroSeguro(err instanceof Error ? err.message : "Falha ao enviar.", destino);
-    concluirEnvio(slot, previa.partes.length, "erro", mensagem, agora);
+    concluirEnvio(slot, enviadas, "erro", mensagem, agora);
     return { enviou: false, motivo: "erro", slot, erro: mensagem };
   }
   concluirEnvio(slot, enviadas, "enviado", null, agora);

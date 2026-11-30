@@ -94,10 +94,16 @@ export function reclamarSlot(slot: string, mascara: string, agora: Date) {
   return atualizado.changes === 1;
 }
 
-export function tocarSlot(slot: string, agora: Date) {
+export function tocarSlot(slot: string, agora: Date, partes?: number) {
+  if (partes === undefined) {
+    getDb()
+      .prepare("UPDATE relatorio_vencidos_envio SET atualizado_em = ? WHERE slot = ?")
+      .run(agora.toISOString(), slot);
+    return;
+  }
   getDb()
-    .prepare("UPDATE relatorio_vencidos_envio SET atualizado_em = ? WHERE slot = ?")
-    .run(agora.toISOString(), slot);
+    .prepare("UPDATE relatorio_vencidos_envio SET atualizado_em = ?, partes = ? WHERE slot = ? AND status = 'reservado'")
+    .run(agora.toISOString(), partes, slot);
 }
 
 export function concluirEnvio(slot: string, partes: number, status: "enviado" | "erro", erro: string | null, agora: Date) {
