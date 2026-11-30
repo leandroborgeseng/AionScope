@@ -2,7 +2,7 @@
  * O que o perfil de setor pode ver do cronograma.
  * Vencido (vencida=true) e fora do plano (sem plano, ou sem próxima de
  * preventiva, calibração e segurança elétrica) não entram na lista nem na conta.
- * Gestão e Manutenção não passam por aqui. Diretoria passa.
+ * Só Manutenção não passa por aqui. Diretoria e os demais passam.
  */
 import type { DatasTag } from "@/lib/pbi/cronograma-datas";
 

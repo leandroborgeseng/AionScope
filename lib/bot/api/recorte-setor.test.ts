@@ -12,7 +12,7 @@ import { BOT_TOKEN_ENV } from "@/lib/bot/api/token";
 import { resetLimiteApi } from "@/lib/bot/api/limite";
 import { resetRecusaAuth } from "@/lib/bot/api/recusa";
 import { aplicarAcao, criarUsuario } from "@/lib/bot/usuarios";
-import { PAPEIS_BOT_ENV } from "@/lib/bot/papeis";
+import { definirAgoraDaApi } from "@/lib/bot/api/relogio";
 import * as cronograma from "../../../app/api/bot/v1/cronograma/route";
 import * as calibracao from "../../../app/api/bot/v1/calibracao/route";
 import * as equipamento from "../../../app/api/bot/v1/equipamentos/[tag]/route";
@@ -21,7 +21,6 @@ const TOKEN = "token-ficticio-zzteste-0123456789abcd";
 const SETOR = "UTI INFANTIL - 8";
 const TEL_SETOR = "+55 11 90000-0381";
 const TEL_DIR = "+55 11 90000-0385";
-const TEL_GESTAO = "+55 11 90000-0386";
 const TEL_MANUT = "+55 11 90000-0387";
 const EM_DIA = "HSJ-01386";
 const VENCIDO = "HSJ-01491";
@@ -37,6 +36,7 @@ before(() => {
 });
 
 after(() => {
+  definirAgoraDaApi(null);
   closeDbForTests();
   process.env = envAntes;
   rmSync(dir, { recursive: true, force: true });
@@ -44,7 +44,8 @@ after(() => {
 
 beforeEach(() => {
   process.env[BOT_TOKEN_ENV] = TOKEN;
-  process.env[PAPEIS_BOT_ENV] = "Diretoria,Gestão,Manutenção,Chefia de Enfermagem,Diretoria/Gestão,Compras,Solicitante assistencial";
+  delete process.env.AIONSCOPE_BOT_PAPEIS;
+  definirAgoraDaApi(new Date("2026-11-15T15:00:00.000Z"));
   resetLimiteApi();
   resetRecusaAuth();
   getDb().exec("DELETE FROM bot_api_auditoria; DELETE FROM bot_usuario_setor; DELETE FROM bot_usuario; DELETE FROM pbi_cache;");
@@ -103,10 +104,9 @@ function vincular(usuarioId: string) {
   getDb().prepare("INSERT INTO bot_usuario_setor (usuario_id, setor_codigo) VALUES (?, '8')").run(usuarioId);
 }
 
-test("R1 Diretoria não vê vencido nem fora do cronograma; Gestão e Manutenção veem os três", async () => {
+test("R1 Diretoria e Chefia não veem vencido nem fora do cronograma; Manutenção vê os três", async () => {
   vincular(pessoa(TEL_SETOR, "Chefia de Enfermagem"));
-  vincular(pessoa(TEL_DIR, "Diretoria"));
-  vincular(pessoa(TEL_GESTAO, "Gestão"));
+  pessoa(TEL_DIR, "Diretoria/Gestão");
   pessoa(TEL_MANUT, "Manutenção");
   gravar("equipamentos", [
     { Tag: EM_DIA, Equipamento: "Monitor ZZ em dia", Setor: SETOR, Modelo: "", Fabricante: "", Patrimonio: EM_DIA },
@@ -124,8 +124,11 @@ test("R1 Diretoria não vê vencido nem fora do cronograma; Gestão e Manutenç�
     };
   }
 
-  for (const telefone of [TEL_SETOR, TEL_DIR]) {
-    const corpo = await cronogramaDe(telefone, false);
+  for (const [telefone, comSetor] of [
+    [TEL_SETOR, false],
+    [TEL_DIR, true],
+  ] as const) {
+    const corpo = await cronogramaDe(telefone, comSetor);
     assert.deepEqual(corpo.equipamentos.map((item) => item.tag), [EM_DIA], telefone);
     assert.equal(corpo.total, 1, telefone);
     assert.equal(corpo.equipamentos[0]?.calibracao.vencida, false);
@@ -134,11 +137,9 @@ test("R1 Diretoria não vê vencido nem fora do cronograma; Gestão e Manutenç�
     assert.equal(JSON.stringify(corpo).includes('"vencida":true'), false, telefone);
   }
 
-  for (const [telefone, comSetor] of [
-    [TEL_GESTAO, false],
-    [TEL_MANUT, true],
-  ] as const) {
-    const corpo = await cronogramaDe(telefone, comSetor);
+  {
+    const telefone = TEL_MANUT;
+    const corpo = await cronogramaDe(telefone, true);
     assert.equal(corpo.total, 3, telefone);
     assert.deepEqual(corpo.equipamentos.map((item) => item.tag).sort(), [EM_DIA, FORA, VENCIDO].sort(), telefone);
     assert.equal(corpo.equipamentos.find((item) => item.tag === VENCIDO)?.calibracao.vencida, true, telefone);
@@ -154,18 +155,19 @@ test("R1 Diretoria não vê vencido nem fora do cronograma; Gestão e Manutenç�
     };
   }
 
-  for (const telefone of [TEL_SETOR, TEL_DIR]) {
-    const meses = await mesesDe(telefone, false);
+  for (const [telefone, comSetor] of [
+    [TEL_SETOR, false],
+    [TEL_DIR, true],
+  ] as const) {
+    const meses = await mesesDe(telefone, comSetor);
     assert.deepEqual(meses.equipamentos.map((item) => item.tag), [EM_DIA], telefone);
-    assert.equal(meses.meses.reduce((soma, item) => soma + item.equipamentos, 0), 0, telefone);
+    assert.equal(meses.meses.some((item) => item.mes === "2026-02"), false, telefone);
     assert.equal(JSON.stringify(meses).includes(VENCIDO), false, telefone);
   }
 
-  for (const [telefone, comSetor] of [
-    [TEL_GESTAO, false],
-    [TEL_MANUT, true],
-  ] as const) {
-    const meses = await mesesDe(telefone, comSetor);
+  {
+    const telefone = TEL_MANUT;
+    const meses = await mesesDe(telefone, true);
     assert.equal(meses.equipamentos.some((item) => item.tag === VENCIDO), true, telefone);
     assert.equal(meses.meses.some((item) => item.mes === "2026-02" && item.equipamentos >= 1), true, telefone);
   }
@@ -176,13 +178,12 @@ test("R1 Diretoria não vê vencido nem fora do cronograma; Gestão e Manutenç�
     });
   }
 
-  for (const telefone of [TEL_SETOR, TEL_DIR]) {
-    assert.equal((await ficha(telefone, EM_DIA)).status, 200, telefone);
-    assert.equal((await ficha(telefone, VENCIDO)).status, 404, telefone);
-    assert.equal((await ficha(telefone, FORA)).status, 404, telefone);
-  }
-  for (const telefone of [TEL_GESTAO, TEL_MANUT]) {
-    assert.equal((await ficha(telefone, FORA)).status, 200, telefone);
-    assert.equal((await ficha(telefone, VENCIDO)).status, 200, telefone);
-  }
+  assert.equal((await ficha(TEL_SETOR, EM_DIA)).status, 200);
+  assert.equal((await ficha(TEL_SETOR, VENCIDO)).status, 404);
+  assert.equal((await ficha(TEL_SETOR, FORA)).status, 404);
+  assert.equal((await ficha(TEL_DIR, EM_DIA)).status, 200);
+  assert.equal((await ficha(TEL_DIR, VENCIDO)).status, 404);
+  assert.equal((await ficha(TEL_DIR, FORA)).status, 404);
+  assert.equal((await ficha(TEL_MANUT, FORA)).status, 200);
+  assert.equal((await ficha(TEL_MANUT, VENCIDO)).status, 200);
 });
