@@ -75,6 +75,11 @@ export const CADASTROS = [
     label: "Bot · usuários",
     blurb: "Aprovar vínculos do assistente. Telefone mascarado e auditoria sem corpo.",
   },
+  {
+    href: "/admin/bot-conversas",
+    label: "Bot · conversas",
+    blurb: "Histórico das perguntas do assistente. Telefone mascarado e cada leitura auditada.",
+  },
 ] as const;
 
 export type IndicadorNavItem = (typeof INDICADORES)[number];

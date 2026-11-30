@@ -191,9 +191,10 @@ test("POST /api/cadastros/bot-usuarios só cria pendente", async () => {
   assert.equal(json.data.verificado_em, null);
 });
 
-test("a página pública do convite existe e o bot só tem as rotas GET de leitura", () => {
+test("a página pública do convite existe e o POST do bot fica só em /conversa", () => {
   assert.equal(existsSync("app/convite/[token]/route.ts"), true);
   assert.equal(existsSync("app/admin/bot-usuarios/page.tsx"), true);
+  assert.equal(existsSync("app/admin/bot-conversas/page.tsx"), true);
   const achados: string[] = [];
   const andar = (dir: string) => {
     for (const nome of readdirSync(dir)) {
@@ -208,6 +209,8 @@ test("a página pública do convite existe e o bot só tem as rotas GET de leitu
   andar("app/api/bot");
   assert.deepEqual(achados.sort(), [
     "/api/bot/v1/calibracao",
+    "/api/bot/v1/conversa/[registroId]/resposta",
+    "/api/bot/v1/conversa/triagem",
     "/api/bot/v1/cronograma",
     "/api/bot/v1/equipamentos/[tag]",
     "/api/bot/v1/health",
@@ -220,9 +223,11 @@ test("a página pública do convite existe e o bot só tem as rotas GET de leitu
   ]);
   for (const rota of achados) {
     const fonte = readFileSync(`app${rota}/route.ts`, "utf8");
-    assert.match(fonte, /export (async )?function GET/);
+    const conversa = rota.startsWith("/api/bot/v1/conversa/");
+    if (conversa) assert.match(fonte, /export async function POST/, rota);
+    else assert.match(fonte, /export (async )?function GET/, rota);
     assert.equal(fonte.includes("INSERT"), false, rota);
-    assert.equal(/export async function (POST|PUT|PATCH|DELETE)/.test(fonte), false, rota);
+    if (!conversa) assert.equal(/export async function (POST|PUT|PATCH|DELETE)/.test(fonte), false, rota);
   }
 });
 
