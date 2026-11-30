@@ -19,6 +19,8 @@ Não há número de bot, token nem telefone real no código.
 
 A lista sai da cópia do cronograma e do parque (`pbi_cache`), a mesma fonte de `GET /api/bot/v1/cronograma`. Não usa OS. Entram preventiva, TSE (segurança elétrica) e calibração com `vencida=true`, de todos os setores do recorte. Equipamento ativo sem plano, ou com plano sem próxima data, vai no bloco fora do cronograma.
 
+Equipamento inativo fica de fora do relatório: `Status` preenchido com algo diferente de `ATIVO`, ou `DataDeInativação` já passada. `Status` vazio conta como ativo. A API do cronograma do bot continua listando esses equipamentos; a exclusão vale só para este relatório.
+
 ## Prévia
 
 `GET /api/cadastros/relatorio-vencidos/previa` exige a sessão de administrador. Antes de montar o texto, lê o estado do slot (`ausente`, `reservado`, `enviado`, `erro` ou `fora_de_horario`) e o devolve junto. Não envia, não grava auditoria e não altera o slot. Outros métodos respondem 405.
