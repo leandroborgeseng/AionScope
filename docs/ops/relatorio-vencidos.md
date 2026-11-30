@@ -1,0 +1,28 @@
+# Relatório semanal de manutenções vencidas
+
+Toda terça, das 09:00 às 09:59 em `America/Sao_Paulo`, o mesmo agendador da cópia GlobalThings (`lib/pbi/scheduler.ts`) monta o relatório e envia pelo WhatsApp. O tick é de um minuto. A chave do slot é a data daquela terça: a segunda execução, outro processo ou um reinício na mesma hora não envia de novo.
+
+`PBI_SCHEDULER=off` não sobe o agendador, então o relatório também não roda.
+
+## Variáveis
+
+| Variável | Uso |
+| --- | --- |
+| `RELATORIO_VENCIDOS_ATIVO` | Só `true` envia. Ausente, `false` ou qualquer outro valor: nenhum envio e nenhuma auditoria. |
+| `RELATORIO_VENCIDOS_DESTINO` | Único destino. O código não aceita outro número. Vazio ou inválido: não envia. |
+| `AIONSCOPE_WHATSAPP_URL` | POST da Cloud API. Ex.: `https://graph.facebook.com/v21.0/PHONE_NUMBER_ID/messages`. Sem id real no git. |
+| `AIONSCOPE_WHATSAPP_TOKEN` | Bearer. Só no ambiente. |
+
+Não há número de bot, token nem telefone real no código.
+
+## Dados
+
+A lista sai da cópia do cronograma e do parque (`pbi_cache`), a mesma fonte de `GET /api/bot/v1/cronograma`. Não usa OS. Entram preventiva, TSE (segurança elétrica) e calibração com `vencida=true`, de todos os setores do recorte. Equipamento ativo sem plano, ou com plano sem próxima data, vai no bloco fora do cronograma.
+
+## Prévia
+
+`GET /api/cadastros/relatorio-vencidos/previa` exige a sessão de administrador. Devolve o texto e não envia, não grava auditoria e não marca o slot. Outros métodos respondem 405.
+
+## Auditoria
+
+A tabela `relatorio_vencidos_envio` (migration 023) guarda slot, data, quantidade de partes, status (`reservado`, `enviado`, `erro`) e o telefone mascarado (`***-****-1234`). Não há coluna para o número completo. A migration 022 continua reservada à conversa do bot.
