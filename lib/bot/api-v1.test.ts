@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, afterEach, before, beforeEach, test } from "node:test";
 import { closeDbForTests, getDb } from "@/lib/db/client";
 import { nowInSaoPaulo } from "@/lib/pbi/dates";
 import { AJUDA_CALIBRACAO_ENV } from "@/lib/bot/api/calibracao";
@@ -12,6 +12,7 @@ import { contagemRecusaAuth, resetRecusaAuth } from "@/lib/bot/api/recusa";
 import { BOT_TOKEN_ENV } from "@/lib/bot/api/token";
 import { permissoesPorPapel } from "@/lib/bot/permissoes";
 import { aplicarAcao, criarUsuario } from "@/lib/bot/usuarios";
+import { definirAgoraDaApi } from "@/lib/bot/api/relogio";
 import * as health from "../../app/api/bot/v1/health/route";
 import * as freshness from "../../app/api/bot/v1/meta/freshness/route";
 import * as osLista from "../../app/api/bot/v1/os/route";
@@ -42,6 +43,10 @@ after(() => {
   process.env = envAntes;
   globalThis.fetch = fetchAntes;
   rmSync(dir, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  definirAgoraDaApi(null);
 });
 
 beforeEach(() => {
@@ -641,6 +646,7 @@ test("A12 A13 A20 A21 A24 A26 A29 telefone, identidade e nenhuma escrita de cada
 });
 
 test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () => {
+  definirAgoraDaApi(new Date("2026-11-15T15:00:00.000Z"));
   const id = pessoa();
   const linhas = [
     plano(),

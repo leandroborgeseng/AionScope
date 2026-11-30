@@ -12,6 +12,7 @@ import { BOT_TOKEN_ENV } from "@/lib/bot/api/token";
 import { resetLimiteApi } from "@/lib/bot/api/limite";
 import { resetRecusaAuth } from "@/lib/bot/api/recusa";
 import { aplicarAcao, criarUsuario } from "@/lib/bot/usuarios";
+import { definirAgoraDaApi } from "@/lib/bot/api/relogio";
 import * as cronograma from "../../../app/api/bot/v1/cronograma/route";
 
 const TOKEN = "token-ficticio-zzteste-0123456789abcd";
@@ -29,12 +30,14 @@ before(() => {
 });
 
 after(() => {
+  definirAgoraDaApi(null);
   closeDbForTests();
   process.env = envAntes;
   rmSync(dir, { recursive: true, force: true });
 });
 
 beforeEach(() => {
+  definirAgoraDaApi(new Date("2026-11-15T15:00:00.000Z"));
   process.env[BOT_TOKEN_ENV] = TOKEN;
   resetLimiteApi();
   resetRecusaAuth();

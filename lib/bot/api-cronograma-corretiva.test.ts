@@ -12,6 +12,7 @@ import { BOT_TOKEN_ENV } from "@/lib/bot/api/token";
 import { resetLimiteApi } from "@/lib/bot/api/limite";
 import { resetRecusaAuth } from "@/lib/bot/api/recusa";
 import { aplicarAcao, criarUsuario } from "@/lib/bot/usuarios";
+import { definirAgoraDaApi } from "@/lib/bot/api/relogio";
 import * as osLista from "../../app/api/bot/v1/os/route";
 import * as porSetor from "../../app/api/bot/v1/os/por-setor/route";
 import * as equipamento from "../../app/api/bot/v1/equipamentos/[tag]/route";
@@ -45,12 +46,14 @@ before(() => {
 });
 
 after(() => {
+  definirAgoraDaApi(null);
   closeDbForTests();
   process.env = envAntes;
   rmSync(dir, { recursive: true, force: true });
 });
 
 beforeEach(() => {
+  definirAgoraDaApi(new Date("2026-11-15T15:00:00.000Z"));
   process.env[BOT_TOKEN_ENV] = TOKEN;
   resetLimiteApi();
   resetRecusaAuth();
