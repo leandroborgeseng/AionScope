@@ -7,7 +7,7 @@ import { texto } from "@/lib/ec/texto";
 import { datasPorTipo, datasPublicas, chaveTag } from "@/lib/pbi/cronograma-datas";
 import { recortarParaSetor } from "./recorte-setor";
 import type { CronogramaItem, EquipamentoItem } from "@/lib/pbi/types";
-import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
+import { contextoBot, papelAssistencial, papelGestao, veCronogramaCompleto } from "./acesso";
 import { listarApelidos } from "./apelidos";
 import { normalizarChave } from "./chave";
 import { lerLista } from "./copia";
@@ -183,7 +183,7 @@ export function consultarCronograma(request: Request, usuarioId: string, agora =
     parqueOk ? (parqueOk.itens as EquipamentoItem[]) : [],
     cronograma.itens as CronogramaItem[],
     agora,
-    !gestao,
+    !veCronogramaCompleto(ctx.papel),
   );
   if (tag && equipamentos.length === 0) return naoEncontrei();
   const fatia = equipamentos.slice(0, LIMITE_EQUIPAMENTOS);

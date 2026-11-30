@@ -1,6 +1,6 @@
 /**
- * R1: vencido e fora do cronograma só para Diretoria/Gestão e Manutenção.
- * Fixture sintética da UTI INFANTIL - 8.
+ * R1: vencido e fora do cronograma só para Gestão e Manutenção.
+ * Diretoria entra no recorte do setor. Fixture sintética da UTI INFANTIL - 8.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -12,6 +12,7 @@ import { BOT_TOKEN_ENV } from "@/lib/bot/api/token";
 import { resetLimiteApi } from "@/lib/bot/api/limite";
 import { resetRecusaAuth } from "@/lib/bot/api/recusa";
 import { aplicarAcao, criarUsuario } from "@/lib/bot/usuarios";
+import { PAPEIS_BOT_ENV } from "@/lib/bot/papeis";
 import * as cronograma from "../../../app/api/bot/v1/cronograma/route";
 import * as calibracao from "../../../app/api/bot/v1/calibracao/route";
 import * as equipamento from "../../../app/api/bot/v1/equipamentos/[tag]/route";
@@ -19,7 +20,9 @@ import * as equipamento from "../../../app/api/bot/v1/equipamentos/[tag]/route";
 const TOKEN = "token-ficticio-zzteste-0123456789abcd";
 const SETOR = "UTI INFANTIL - 8";
 const TEL_SETOR = "+55 11 90000-0381";
-const TEL_GEST = "+55 11 90000-0382";
+const TEL_DIR = "+55 11 90000-0385";
+const TEL_GESTAO = "+55 11 90000-0386";
+const TEL_MANUT = "+55 11 90000-0387";
 const EM_DIA = "HSJ-01386";
 const VENCIDO = "HSJ-01491";
 const FORA = "HSJ-00175";
@@ -41,6 +44,7 @@ after(() => {
 
 beforeEach(() => {
   process.env[BOT_TOKEN_ENV] = TOKEN;
+  process.env[PAPEIS_BOT_ENV] = "Diretoria,Gestão,Manutenção,Chefia de Enfermagem,Diretoria/Gestão,Compras,Solicitante assistencial";
   resetLimiteApi();
   resetRecusaAuth();
   getDb().exec("DELETE FROM bot_api_auditoria; DELETE FROM bot_usuario_setor; DELETE FROM bot_usuario; DELETE FROM pbi_cache;");
@@ -88,8 +92,7 @@ function plano(tag: string, proxima: string) {
   };
 }
 
-test("R1 setor não vê vencido nem fora do cronograma; gestão vê os três", async () => {
-  const setor = pessoa(TEL_SETOR, "Chefia de Enfermagem");
+function vincular(usuarioId: string) {
   getDb()
     .prepare(
       `INSERT INTO bot_setor (codigo, nome, unidade, ativo, exportado_em)
@@ -97,8 +100,14 @@ test("R1 setor não vê vencido nem fora do cronograma; gestão vê os três", a
        ON CONFLICT(codigo) DO UPDATE SET nome = excluded.nome`,
     )
     .run();
-  getDb().prepare("INSERT INTO bot_usuario_setor (usuario_id, setor_codigo) VALUES (?, '8')").run(setor);
-  pessoa(TEL_GEST, "Diretoria/Gestão");
+  getDb().prepare("INSERT INTO bot_usuario_setor (usuario_id, setor_codigo) VALUES (?, '8')").run(usuarioId);
+}
+
+test("R1 Diretoria não vê vencido nem fora do cronograma; Gestão e Manutenção veem os três", async () => {
+  vincular(pessoa(TEL_SETOR, "Chefia de Enfermagem"));
+  vincular(pessoa(TEL_DIR, "Diretoria"));
+  vincular(pessoa(TEL_GESTAO, "Gestão"));
+  pessoa(TEL_MANUT, "Manutenção");
   gravar("equipamentos", [
     { Tag: EM_DIA, Equipamento: "Monitor ZZ em dia", Setor: SETOR, Modelo: "", Fabricante: "", Patrimonio: EM_DIA },
     { Tag: VENCIDO, Equipamento: "Bomba ZZ vencida", Setor: SETOR, Modelo: "", Fabricante: "", Patrimonio: VENCIDO },
@@ -107,50 +116,73 @@ test("R1 setor não vê vencido nem fora do cronograma; gestão vê os três", a
   gravar("cronograma", [plano(EM_DIA, "15/06/2027"), plano(VENCIDO, "01/02/2026")]);
   gravar("os-analitico", []);
 
-  const doSetor = (await (await cronograma.GET(pedido("/api/bot/v1/cronograma", TEL_SETOR))).json()) as {
-    total: number;
-    equipamentos: Array<{ tag: string; calibracao: { vencida: boolean; proxima: string | null } }>;
-  };
-  assert.deepEqual(doSetor.equipamentos.map((item) => item.tag), [EM_DIA]);
-  assert.equal(doSetor.total, 1);
-  assert.equal(doSetor.equipamentos[0]?.calibracao.vencida, false);
-  assert.equal(JSON.stringify(doSetor).includes(VENCIDO), false);
-  assert.equal(JSON.stringify(doSetor).includes(FORA), false);
+  async function cronogramaDe(telefone: string, comSetor: boolean) {
+    const rota = comSetor ? `/api/bot/v1/cronograma?setor=${encodeURIComponent(SETOR)}` : "/api/bot/v1/cronograma";
+    return (await (await cronograma.GET(pedido(rota, telefone))).json()) as {
+      total: number;
+      equipamentos: Array<{ tag: string; calibracao: { vencida: boolean; proxima: string | null } }>;
+    };
+  }
 
-  const daGestao = (await (
-    await cronograma.GET(pedido(`/api/bot/v1/cronograma?setor=${encodeURIComponent(SETOR)}`, TEL_GEST))
-  ).json()) as { total: number; equipamentos: Array<{ tag: string; calibracao: { vencida: boolean } }> };
-  assert.equal(daGestao.total, 3);
-  assert.deepEqual(daGestao.equipamentos.map((item) => item.tag).sort(), [EM_DIA, FORA, VENCIDO].sort());
-  assert.equal(daGestao.equipamentos.find((item) => item.tag === VENCIDO)?.calibracao.vencida, true);
+  for (const telefone of [TEL_SETOR, TEL_DIR]) {
+    const corpo = await cronogramaDe(telefone, false);
+    assert.deepEqual(corpo.equipamentos.map((item) => item.tag), [EM_DIA], telefone);
+    assert.equal(corpo.total, 1, telefone);
+    assert.equal(corpo.equipamentos[0]?.calibracao.vencida, false);
+    assert.equal(JSON.stringify(corpo).includes(VENCIDO), false, telefone);
+    assert.equal(JSON.stringify(corpo).includes(FORA), false, telefone);
+    assert.equal(JSON.stringify(corpo).includes('"vencida":true'), false, telefone);
+  }
 
-  const mesesSetor = (await (
-    await calibracao.GET(pedido("/api/bot/v1/calibracao?ano=2026", TEL_SETOR))
-  ).json()) as { equipamentos: Array<{ tag: string }>; meses: Array<{ mes: string; equipamentos: number }> };
-  assert.deepEqual(mesesSetor.equipamentos.map((item) => item.tag), [EM_DIA]);
-  assert.equal(mesesSetor.meses.reduce((soma, item) => soma + item.equipamentos, 0), 0);
-  assert.equal(JSON.stringify(mesesSetor).includes(VENCIDO), false);
+  for (const [telefone, comSetor] of [
+    [TEL_GESTAO, false],
+    [TEL_MANUT, true],
+  ] as const) {
+    const corpo = await cronogramaDe(telefone, comSetor);
+    assert.equal(corpo.total, 3, telefone);
+    assert.deepEqual(corpo.equipamentos.map((item) => item.tag).sort(), [EM_DIA, FORA, VENCIDO].sort(), telefone);
+    assert.equal(corpo.equipamentos.find((item) => item.tag === VENCIDO)?.calibracao.vencida, true, telefone);
+  }
 
-  const mesesGestao = (await (
-    await calibracao.GET(pedido(`/api/bot/v1/calibracao?setor=${encodeURIComponent(SETOR)}&ano=2026`, TEL_GEST))
-  ).json()) as { equipamentos: Array<{ tag: string }>; meses: Array<{ mes: string; equipamentos: number }> };
-  assert.equal(mesesGestao.equipamentos.some((item) => item.tag === VENCIDO), true);
-  assert.equal(mesesGestao.meses.some((item) => item.mes === "2026-02" && item.equipamentos >= 1), true);
+  async function mesesDe(telefone: string, comSetor: boolean) {
+    const rota = comSetor
+      ? `/api/bot/v1/calibracao?setor=${encodeURIComponent(SETOR)}&ano=2026`
+      : "/api/bot/v1/calibracao?ano=2026";
+    return (await (await calibracao.GET(pedido(rota, telefone))).json()) as {
+      equipamentos: Array<{ tag: string }>;
+      meses: Array<{ mes: string; equipamentos: number }>;
+    };
+  }
 
-  const emDia = await equipamento.GET(pedido(`/api/bot/v1/equipamentos/${EM_DIA}`, TEL_SETOR), {
-    params: Promise.resolve({ tag: EM_DIA }),
-  });
-  assert.equal(emDia.status, 200);
-  const vencida = await equipamento.GET(pedido(`/api/bot/v1/equipamentos/${VENCIDO}`, TEL_SETOR), {
-    params: Promise.resolve({ tag: VENCIDO }),
-  });
-  assert.equal(vencida.status, 404);
-  const fora = await equipamento.GET(pedido(`/api/bot/v1/equipamentos/${FORA}`, TEL_SETOR), {
-    params: Promise.resolve({ tag: FORA }),
-  });
-  assert.equal(fora.status, 404);
-  const gestaoFora = await equipamento.GET(pedido(`/api/bot/v1/equipamentos/${FORA}`, TEL_GEST), {
-    params: Promise.resolve({ tag: FORA }),
-  });
-  assert.equal(gestaoFora.status, 200);
+  for (const telefone of [TEL_SETOR, TEL_DIR]) {
+    const meses = await mesesDe(telefone, false);
+    assert.deepEqual(meses.equipamentos.map((item) => item.tag), [EM_DIA], telefone);
+    assert.equal(meses.meses.reduce((soma, item) => soma + item.equipamentos, 0), 0, telefone);
+    assert.equal(JSON.stringify(meses).includes(VENCIDO), false, telefone);
+  }
+
+  for (const [telefone, comSetor] of [
+    [TEL_GESTAO, false],
+    [TEL_MANUT, true],
+  ] as const) {
+    const meses = await mesesDe(telefone, comSetor);
+    assert.equal(meses.equipamentos.some((item) => item.tag === VENCIDO), true, telefone);
+    assert.equal(meses.meses.some((item) => item.mes === "2026-02" && item.equipamentos >= 1), true, telefone);
+  }
+
+  async function ficha(telefone: string, tag: string) {
+    return equipamento.GET(pedido(`/api/bot/v1/equipamentos/${tag}`, telefone), {
+      params: Promise.resolve({ tag }),
+    });
+  }
+
+  for (const telefone of [TEL_SETOR, TEL_DIR]) {
+    assert.equal((await ficha(telefone, EM_DIA)).status, 200, telefone);
+    assert.equal((await ficha(telefone, VENCIDO)).status, 404, telefone);
+    assert.equal((await ficha(telefone, FORA)).status, 404, telefone);
+  }
+  for (const telefone of [TEL_GESTAO, TEL_MANUT]) {
+    assert.equal((await ficha(telefone, FORA)).status, 200, telefone);
+    assert.equal((await ficha(telefone, VENCIDO)).status, 200, telefone);
+  }
 });

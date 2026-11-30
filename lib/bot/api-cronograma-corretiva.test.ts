@@ -541,7 +541,7 @@ test("ficha acha equipamento que só existe no parque", async () => {
     params: Promise.resolve({ tag: "ZZ-PARQUE" }),
   });
   assert.equal(ficha.status, 404);
-  pessoa(TEL_GEST, "Diretoria/Gestão");
+  pessoa(TEL_GEST, "Manutenção");
   const gestao = await equipamento.GET(pedido("/api/bot/v1/equipamentos/ZZ-PARQUE", TEL_GEST), {
     params: Promise.resolve({ tag: "ZZ-PARQUE" }),
   });

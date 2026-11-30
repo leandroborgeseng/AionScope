@@ -40,3 +40,10 @@ export function papelAssistencial(papel: string) {
 export function papelGestao(papel: string) {
   return CHAVES_GESTAO.has(normalizarChave(papel));
 }
+
+/** Vencido e fora do cronograma. Diretoria fica de fora, inclusive no rótulo Diretoria/Gestão. */
+const CHAVES_CRONOGRAMA_COMPLETO = new Set(["Gestão", "Manutenção"].map((nome) => normalizarChave(nome)));
+
+export function veCronogramaCompleto(papel: string) {
+  return CHAVES_CRONOGRAMA_COMPLETO.has(normalizarChave(papel));
+}

@@ -8,7 +8,7 @@ import { nowInSaoPaulo, parsePbiDate } from "@/lib/pbi/dates";
 import { parsePeriodicidadeMeses, plannedMonthsInYear } from "@/lib/pbi/cronograma-anual";
 import { classeCronogramaBot, datasPorTipo, datasPublicas, chaveTag } from "@/lib/pbi/cronograma-datas";
 import type { CronogramaItem } from "@/lib/pbi/types";
-import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
+import { contextoBot, papelAssistencial, papelGestao, veCronogramaCompleto } from "./acesso";
 import { casaRegistroComVinculo } from "./setor-usuario";
 import { listarApelidos } from "./apelidos";
 import { nomesSetorNaCopia } from "./catalogo-setor";
@@ -157,8 +157,8 @@ export function consultarCalibracao(request: Request, usuarioId: string, agora =
       status: "ok",
       setor: (nome.nome || nome.codigo).toLocaleUpperCase("pt-BR"),
       ano,
-      meses: mesesDoSetor(noSetor, aceita, ano, agora, true),
-      equipamentos: equipamentosDoSetor(noSetor, aceita, agora, true),
+      meses: mesesDoSetor(noSetor, aceita, ano, agora, !veCronogramaCompleto(ctx.papel)),
+      equipamentos: equipamentosDoSetor(noSetor, aceita, agora, !veCronogramaCompleto(ctx.papel)),
       ...base,
     });
   }
@@ -183,7 +183,7 @@ export function consultarCalibracao(request: Request, usuarioId: string, agora =
   }
   const chave = [...decisao.chaves][0]!;
   const aceita = (item: CronogramaItem) => normalizarChave(item.Setor) === chave;
-  const restringir = !gestao;
+  const restringir = !veCronogramaCompleto(ctx.papel);
   return json(200, {
     ok: true,
     status: "ok",
