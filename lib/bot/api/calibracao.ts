@@ -79,7 +79,7 @@ function mesesDoSetor(
   agora: Date,
   restringirSetor: boolean,
 ) {
-  const porMes = new Map<number, Set<string>>();
+  const porMes = new Map<string, Set<string>>();
   const grupos = new Map<string, CronogramaItem[]>();
   itens.forEach((item, indice) => {
     if (!aceita(item) || !cronogramaNoEscopoBot(item) || !ehCalibracao(item)) return;
@@ -99,18 +99,21 @@ function mesesDoSetor(
         year: ano,
       });
       const chave = chaveEquipamento(item, indice);
+      const ancora = parsePbiDate(item.ProximaRealizacao) ?? parsePbiDate(item.DataDaUltima);
       for (const mes of meses) {
         if (mes < 0 || mes > 11) continue;
-        const grupo = porMes.get(mes) ?? new Set<string>();
+        const anoMes = ancora && ancora.getFullYear() === ano + 1 && ancora.getMonth() === mes ? ano + 1 : ano;
+        const rotulo = `${anoMes}-${String(mes + 1).padStart(2, "0")}`;
+        const grupo = porMes.get(rotulo) ?? new Set<string>();
         grupo.add(chave);
-        porMes.set(mes, grupo);
+        porMes.set(rotulo, grupo);
       }
     });
   }
   return [...porMes.entries()]
-    .sort((a, b) => a[0] - b[0])
+    .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([mes, equipamentos]) => ({
-      mes: `${ano}-${String(mes + 1).padStart(2, "0")}`,
+      mes,
       equipamentos: equipamentos.size,
     }));
 }
