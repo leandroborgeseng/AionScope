@@ -5,8 +5,9 @@
  */
 const FUSO = "America/Sao_Paulo";
 
+/** Só a string exata `true`. `TRUE`, `1`, ` true` e `yes` ficam desligados. */
 export function relatorioAtivo() {
-  return (process.env.RELATORIO_VENCIDOS_ATIVO ?? "").trim().toLowerCase() === "true";
+  return process.env.RELATORIO_VENCIDOS_ATIVO === "true";
 }
 
 export function chaveSlot(instante: Date): string | null {

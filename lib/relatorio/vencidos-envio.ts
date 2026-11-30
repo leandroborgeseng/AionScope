@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db/client";
 import { digitosDestino, enviarTextoWhatsApp, type ResultadoWhatsApp, whatsappConfigurado } from "@/lib/bot/whatsapp/enviar";
 import { chaveSlot, relatorioAtivo } from "./vencidos-horario";
 import { montarPrevia } from "./vencidos-leitura";
+import { concluirEnvio, lerSlot, podeRepetir, reclamarSlot, tocarSlot } from "./vencidos-slot";
 
 export type Enviador = (destino: string, texto: string) => Promise<ResultadoWhatsApp>;
 
@@ -61,12 +62,6 @@ export function reservarSlot(slot: string, telefoneMascarado: string, agora = ne
   }
 }
 
-export function concluirEnvio(slot: string, partes: number, status: "enviado" | "erro", erro: string | null) {
-  getDb()
-    .prepare("UPDATE relatorio_vencidos_envio SET partes = ?, status = ?, erro = ? WHERE slot = ?")
-    .run(partes, status, erro, slot);
-}
-
 function erroSeguro(mensagem: string, destino: string) {
   const digitos = digitosDestino(destino);
   let texto = mensagem;
@@ -80,6 +75,8 @@ export async function executarRelatorioVencidos(opts: OpcoesEnvio = {}): Promise
   if (!relatorioAtivo()) return { enviou: false, motivo: "desligado" };
   const slot = chaveSlot(agora);
   if (!slot) return { enviou: false, motivo: "fora_de_horario" };
+  const ocupado = lerSlot(slot);
+  if (ocupado && !podeRepetir(ocupado, agora)) return { enviou: false, motivo: "slot_ocupado" };
   const destino = destinoDoRelatorio(opts.destino);
   if (!destino) return { enviou: false, motivo: "sem_destino" };
   const enviar = opts.enviar ?? enviarTextoWhatsApp;
@@ -89,24 +86,25 @@ export async function executarRelatorioVencidos(opts: OpcoesEnvio = {}): Promise
   if (!previa.ok) return { enviou: false, motivo: "copia" };
 
   const mascara = mascararTelefoneAuditoria(destino);
-  if (!reservarSlot(slot, mascara, agora)) return { enviou: false, motivo: "slot_ocupado" };
+  if (!reclamarSlot(slot, mascara, agora)) return { enviou: false, motivo: "slot_ocupado" };
 
   let enviadas = 0;
   try {
     for (const parte of previa.partes) {
+      tocarSlot(slot, new Date(Math.max(Date.now(), agora.getTime())));
       const resultado = await enviar(destino, parte);
       if (!resultado.ok) {
-        concluirEnvio(slot, previa.partes.length, "erro", erroSeguro(resultado.erro, destino));
+        concluirEnvio(slot, previa.partes.length, "erro", erroSeguro(resultado.erro, destino), agora);
         return { enviou: false, motivo: "erro", slot, erro: erroSeguro(resultado.erro, destino) };
       }
       enviadas += 1;
     }
   } catch (err) {
     const mensagem = erroSeguro(err instanceof Error ? err.message : "Falha ao enviar.", destino);
-    concluirEnvio(slot, previa.partes.length, "erro", mensagem);
+    concluirEnvio(slot, previa.partes.length, "erro", mensagem, agora);
     return { enviou: false, motivo: "erro", slot, erro: mensagem };
   }
-  concluirEnvio(slot, enviadas, "enviado", null);
+  concluirEnvio(slot, enviadas, "enviado", null, agora);
   console.log(`[relatorio-vencidos] enviado slot=${slot} partes=${enviadas}`);
   return { enviou: true, slot, partes: enviadas };
 }

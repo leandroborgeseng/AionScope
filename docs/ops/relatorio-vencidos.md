@@ -1,6 +1,6 @@
 # Relatório semanal de manutenções vencidas
 
-Toda terça, das 09:00 às 09:59 em `America/Sao_Paulo`, o mesmo agendador da cópia GlobalThings (`lib/pbi/scheduler.ts`) monta o relatório e envia pelo WhatsApp. O tick é de um minuto. A chave do slot é a data daquela terça: a segunda execução, outro processo ou um reinício na mesma hora não envia de novo.
+Toda terça, das 09:00 às 09:59 em `America/Sao_Paulo`, o mesmo agendador da cópia GlobalThings (`lib/pbi/scheduler.ts`) monta o relatório e envia pelo WhatsApp. O tick é de um minuto. A chave do slot é a data daquela terça. Um envio já concluído não se repete. Dentro da mesma janela, um slot em `erro` ou uma reserva órfã (`reservado` sem atualização há 2 minutos) tenta de novo, até 3 tentativas gravadas em `tentativas`. Reserva recente de outra instância não é refeita.
 
 `PBI_SCHEDULER=off` não sobe o agendador, então o relatório também não roda.
 
@@ -8,7 +8,7 @@ Toda terça, das 09:00 às 09:59 em `America/Sao_Paulo`, o mesmo agendador da c�
 
 | Variável | Uso |
 | --- | --- |
-| `RELATORIO_VENCIDOS_ATIVO` | Só `true` envia. Ausente, `false` ou qualquer outro valor: nenhum envio e nenhuma auditoria. |
+| `RELATORIO_VENCIDOS_ATIVO` | Só a string exata `true` envia. Ausente, `false`, `TRUE`, `1`, ` true` e `yes` não enviam e não gravam auditoria. |
 | `RELATORIO_VENCIDOS_DESTINO` | Único destino. O código não aceita outro número. Vazio ou inválido: não envia. |
 | `AIONSCOPE_WHATSAPP_URL` | POST da Cloud API. Ex.: `https://graph.facebook.com/v21.0/PHONE_NUMBER_ID/messages`. Sem id real no git. |
 | `AIONSCOPE_WHATSAPP_TOKEN` | Bearer. Só no ambiente. |

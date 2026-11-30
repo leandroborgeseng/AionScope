@@ -210,6 +210,7 @@ function linhasEnvio() {
     status: string;
     erro: string | null;
     telefone_mascarado: string;
+    tentativas: number;
   }>;
 }
 
@@ -346,6 +347,26 @@ test("flag desligada não envia e não grava", async () => {
   assert.equal(linhasEnvio().length, 0);
 });
 
+test("M-2: a flag só liga com exatamente true", async () => {
+  gravarCenario();
+  const chamadas: string[] = [];
+  const enviar = async (destino: string) => {
+    chamadas.push(destino);
+    return { ok: true as const };
+  };
+  for (const valor of ["TRUE", "True", " true", " true ", "yes", "1", "false"]) {
+    process.env.RELATORIO_VENCIDOS_ATIVO = valor;
+    process.env.RELATORIO_VENCIDOS_DESTINO = DESTINO;
+    const resultado = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+    assert.equal(resultado.enviou, false, valor);
+    if (!resultado.enviou) assert.equal(resultado.motivo, "desligado", valor);
+  }
+  process.env.RELATORIO_VENCIDOS_ATIVO = "true";
+  const ligado = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(ligado.enviou, true);
+  assert.equal(chamadas.length, 1);
+});
+
 test("só envia para RELATORIO_VENCIDOS_DESTINO", async () => {
   gravarCenario();
   ligarEnvio();
@@ -396,6 +417,75 @@ test("duas execuções no mesmo slot enviam uma vez, e o reinício não repete",
       .run(TERCA_09_BRT.toISOString()),
   );
   outra.close();
+});
+
+test("M-1: erro e reserva órfã tentam de novo; enviado e reserva recente não", async () => {
+  gravarCenario();
+  ligarEnvio();
+  let falhas = 1;
+  const chamadas: string[] = [];
+  const enviar = async (destino: string) => {
+    chamadas.push(destino);
+    if (falhas > 0) {
+      falhas -= 1;
+      return { ok: false as const, erro: "rede" };
+    }
+    return { ok: true as const };
+  };
+  const primeira = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(primeira.enviou, false);
+  if (!primeira.enviou) assert.equal(primeira.motivo, "erro");
+  assert.equal(linhasEnvio()[0]?.status, "erro");
+  assert.equal(linhasEnvio()[0]?.tentativas, 1);
+
+  const segunda = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(segunda.enviou, true);
+  assert.equal(chamadas.length, 2);
+  assert.equal(linhasEnvio()[0]?.status, "enviado");
+  assert.equal(linhasEnvio()[0]?.tentativas, 2);
+
+  const terceira = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(terceira.enviou, false);
+  if (!terceira.enviou) assert.equal(terceira.motivo, "slot_ocupado");
+  assert.equal(chamadas.length, 2);
+
+  getDb()
+    .prepare(
+      `UPDATE relatorio_vencidos_envio
+       SET status = 'reservado', atualizado_em = ?, tentativas = 1, partes = 0
+       WHERE slot = '2026-12-01'`,
+    )
+    .run(new Date(TERCA_09_BRT.getTime() - 3 * 60 * 1000).toISOString());
+  const orfa = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(orfa.enviou, true);
+  assert.equal(chamadas.length, 3);
+  assert.equal(linhasEnvio()[0]?.tentativas, 2);
+  assert.equal(linhasEnvio()[0]?.status, "enviado");
+
+  getDb()
+    .prepare(
+      `UPDATE relatorio_vencidos_envio
+       SET status = 'reservado', atualizado_em = ?, tentativas = 1
+       WHERE slot = '2026-12-01'`,
+    )
+    .run(TERCA_09_BRT.toISOString());
+  const recente = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(recente.enviou, false);
+  if (!recente.enviou) assert.equal(recente.motivo, "slot_ocupado");
+  assert.equal(chamadas.length, 3);
+
+  getDb()
+    .prepare(
+      `UPDATE relatorio_vencidos_envio
+       SET status = 'erro', tentativas = 3, atualizado_em = ?
+       WHERE slot = '2026-12-01'`,
+    )
+    .run(TERCA_09_BRT.toISOString());
+  const teto = await executarRelatorioVencidos({ agora: TERCA_09_BRT, enviar, destino: OUTRO });
+  assert.equal(teto.enviou, false);
+  if (!teto.enviou) assert.equal(teto.motivo, "slot_ocupado");
+  assert.equal(chamadas.length, 3);
+  assert.equal(linhasEnvio()[0]?.tentativas, 3);
 });
 
 test("auditoria guarda o telefone mascarado e o erro sem o número", async () => {
