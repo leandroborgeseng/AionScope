@@ -108,7 +108,7 @@ export function triar(body: unknown, agora = new Date()): ResultadoTriagem {
     };
   }
 
-  if (!temSinalEc(pergunta)) {
+  if (!temSinalEc(pergunta, ctx.vinculos)) {
     const registroId = gravarBloqueio(usuarioId, pergunta, "guardrail", "fora_escopo", MSG_BOT_FORA_ESCOPO, agora);
     return {
       status: 200,

@@ -29,6 +29,24 @@ export const TERMOS_EQUIPAMENTO = [
   "tomografo",
   "ressonancia",
   "marcapasso",
+  "respirador",
+  "cama eletrica",
+  "raio-x",
+  "raio x",
+  "balanca",
 ] as const;
 
-export const TERMOS_CORRETIVA = ["parou", "quebrou", "defeito", "chamado", "conserto", "manutencao"] as const;
+/** Só contam junto de equipamento, setor do usuário, TAG ou OS. */
+export const TERMOS_CORRETIVA = [
+  "parou",
+  "quebrou",
+  "defeito",
+  "chamado",
+  "conserto",
+  "nao sobe",
+  "nao liga",
+  "tecnico",
+] as const;
+
+/** Estes, com o setor já no cadastro, bastam como contexto. */
+export const TERMOS_CORRETIVA_CADASTRO = ["nao sobe", "nao liga", "tecnico"] as const;
