@@ -12,12 +12,13 @@ export async function GET(request: Request) {
   const recusa = await exigirSessaoAdmin(request);
   if (recusa) return recusa;
   const previa = montarPrevia();
-  if (!previa.ok) return Response.json({ ok: false, message: previa.motivo }, { status: 503 });
+  if (!previa.ok) return Response.json({ ok: false, message: previa.motivo, estado: previa.estado }, { status: 503 });
   return Response.json({
     ok: true,
     partes: previa.partes,
     total: previa.total,
     fora: previa.fora,
+    estado: previa.estado,
   });
 }
 

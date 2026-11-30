@@ -15,6 +15,7 @@ import { classificar, diasDesdeProxima, type RelatorioVencidos } from "@/lib/rel
 import { chaveSlot } from "@/lib/relatorio/vencidos-horario";
 import { LIMITE_WHATSAPP, TEXTO_EM_DIA, montarPartes } from "@/lib/relatorio/vencidos-texto";
 import { executarRelatorioVencidos, reservarSlot } from "@/lib/relatorio/vencidos-envio";
+import { montarPrevia } from "@/lib/relatorio/vencidos-leitura";
 import * as previa from "../../app/api/cadastros/relatorio-vencidos/previa/route";
 
 const TERCA_09_BRT = new Date("2026-12-01T12:00:00.000Z");
@@ -612,6 +613,42 @@ test("prévia de admin não envia, não audita e não marca o slot", async () =>
   const enviado = await executarRelatorioVencidos({ agora: TERCA_09_BRT, destino: OUTRO });
   assert.equal(enviado.enviou, true);
   assert.equal(fetches, 1);
+});
+
+test("B-5: a prévia informa o estado do slot e não o altera", async () => {
+  gravarCenario();
+  const antes = montarPrevia(TERCA_09_BRT);
+  assert.equal(antes.ok, true);
+  if (antes.ok) {
+    assert.equal(antes.estado.slot, "2026-12-01");
+    assert.equal(antes.estado.situacao, "ausente");
+    assert.equal(antes.estado.tentativas, 0);
+  }
+  assert.equal(linhasEnvio().length, 0);
+
+  getDb()
+    .prepare(
+      `INSERT INTO relatorio_vencidos_envio
+         (slot, criado_em, atualizado_em, partes, status, erro, telefone_mascarado, tentativas)
+       VALUES ('2026-12-01', '2026-12-01T12:00:00.000Z', '2026-12-01T12:00:00.000Z', 2, 'enviado', NULL, '***-****-1234', 1)`,
+    )
+    .run();
+  const foto = JSON.stringify(linhasEnvio());
+  const depois = montarPrevia(TERCA_09_BRT);
+  assert.equal(depois.ok, true);
+  if (depois.ok) {
+    assert.equal(depois.estado.situacao, "enviado");
+    assert.equal(depois.estado.tentativas, 1);
+    assert.match(depois.partes[0] ?? "", /MANUTENÇÕES VENCIDAS/);
+  }
+  assert.equal(JSON.stringify(linhasEnvio()), foto);
+
+  const cookie = `${COOKIE_SESSAO_CONTRATOS}=${criarTokenSessao()}`;
+  const resposta = await previa.GET(new Request(URL_PREVIA, { headers: { cookie } }));
+  assert.equal(resposta.status, 200);
+  const json = (await resposta.json()) as { estado?: { situacao?: string } };
+  assert.ok(json.estado?.situacao);
+  assert.equal(JSON.stringify(linhasEnvio()), foto);
 });
 
 test("sem cópia do cronograma não envia e não marca o slot", async () => {

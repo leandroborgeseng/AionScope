@@ -21,7 +21,7 @@ A lista sai da cópia do cronograma e do parque (`pbi_cache`), a mesma fonte de 
 
 ## Prévia
 
-`GET /api/cadastros/relatorio-vencidos/previa` exige a sessão de administrador. Devolve o texto e não envia, não grava auditoria e não marca o slot. Outros métodos respondem 405.
+`GET /api/cadastros/relatorio-vencidos/previa` exige a sessão de administrador. Antes de montar o texto, lê o estado do slot (`ausente`, `reservado`, `enviado`, `erro` ou `fora_de_horario`) e o devolve junto. Não envia, não grava auditoria e não altera o slot. Outros métodos respondem 405.
 
 ## Auditoria
 
