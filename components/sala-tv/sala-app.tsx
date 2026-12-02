@@ -27,6 +27,16 @@ import {
 } from "@/lib/ec/snapshot-tipos";
 import { idsOsAbertas, novasOsDesde } from "@/lib/ec/novas-os";
 import { parseMoeda } from "@/lib/ec/texto";
+import {
+  adotarAnoDoDrill,
+  formatoMoedaCurto,
+  mesmoSetor,
+  opcoesFiltroCiclo,
+  pctParque,
+  textoOs3Anos,
+  visaoCiclo,
+  type FiltroCiclo,
+} from "@/lib/ec/ciclo-visao";
 import { desbloquearSomTv, SALA_SOM_STORAGE, tocarChimeNovaOs } from "@/components/sala-tv/som-nova-os";
 import { TvTreinamentos } from "@/components/treinamentos/tv-treinamentos";
 import { TelaIndicadoresSala } from "@/components/sala-tv/tela-indicadores";
@@ -417,6 +427,9 @@ function SalaCicloAnoOverlay({
                 <small>
                   {item.tag} · {item.setor}
                 </small>
+                {item.substituivel && item.os3Anos ? (
+                  <small className="sala-ciclo-os3">{textoOs3Anos(item.os3Anos)}</small>
+                ) : null}
               </div>
               <span className="sala-numero sala-ciclo-ano-data">{item.data}</span>
               <span className="sala-numero sala-ciclo-ano-valor">{item.valorSubstituicao}</span>
@@ -955,30 +968,65 @@ function TelaAviso({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
-function formatoMoedaCurto(valor: number) {
-  if (!Number.isFinite(valor) || valor <= 0) return "—";
-  return valor.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    maximumFractionDigits: 0,
-  });
-}
-
-function pctParque(investimento: number, valorParque: number) {
-  if (!valorParque || valorParque <= 0 || !investimento) return 0;
-  return Math.round((investimento / valorParque) * 1000) / 10;
-}
-
 function TelaCiclo({
   dados,
   drill,
   onDrill,
+  filtro,
+  onFiltro,
 }: {
   dados: SalaSnapshot;
   drill: SalaDrillSelecao | null;
   onDrill: (id: string, titulo: string, contagem?: number) => void;
+  filtro: FiltroCiclo;
+  onFiltro: (filtro: FiltroCiclo) => void;
 }) {
-  const ciclo = dados.ciclo;
+  const [exportando, setExportando] = useState(false);
+  const [avisoExport, setAvisoExport] = useState<string | null>(null);
+  const visao = visaoCiclo(dados.ciclo, filtro, { aplicarAno: false });
+  const ciclo = {
+    ...dados.ciclo,
+    previsaoEol: visao.previsaoEol,
+    previsaoEos: visao.previsaoEos,
+    fimDeVida: visao.fimDeVida,
+    vencem10Anos: visao.vencem10Anos,
+    vencem5Anos: visao.vencem5Anos,
+    vencemEos10Anos: visao.vencemEos10Anos,
+    quantidadeFimDeVida: visao.quantidadeFimDeVida,
+    valorSubstituicaoFimDeVida: visao.valorSubstituicaoFimDeVida,
+  };
+  const opcoes = opcoesFiltroCiclo(dados.ciclo);
+
+  async function exportarPdf() {
+    setExportando(true);
+    setAvisoExport(null);
+    try {
+      const params = new URLSearchParams();
+      if (filtro.setor) params.set("setor", filtro.setor);
+      if (filtro.ano) params.set("ano", filtro.ano);
+      if (new URLSearchParams(window.location.search).get("demo") === "1") params.set("demo", "1");
+      const resposta = await fetch(`/api/sala/ciclo-de-vida/pdf?${params.toString()}`);
+      if (resposta.status === 401) {
+        setAvisoExport("Entre para exportar.");
+        return;
+      }
+      if (!resposta.ok) {
+        setAvisoExport("Não foi possível gerar o PDF.");
+        return;
+      }
+      const blob = await resposta.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ciclo-de-vida.pdf";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setAvisoExport("Não foi possível gerar o PDF.");
+    } finally {
+      setExportando(false);
+    }
+  }
   const previsaoEol = ciclo.previsaoEol;
   const previsaoEos = ciclo.previsaoEos ?? [];
   const maxEol = Math.max(1, ...previsaoEol.map((item) => item.quantidade));
@@ -1003,14 +1051,50 @@ function TelaCiclo({
             <div className="sala-numero sala-ciclo-parque-valor">{valorParqueFmt}</div>
           </div>
         </div>
-        <a
-          className="sala-ciclo-btn-relatorio"
-          href="/sala/ciclo-de-vida/investimentos"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Relatório de investimentos
-        </a>
+        <div className="sala-ciclo-filtros">
+          <label>
+            Setor
+            <select
+              aria-label="Setor"
+              value={filtro.setor}
+              onChange={(evento) => onFiltro({ ...filtro, setor: evento.target.value })}
+            >
+              <option value="">Todos</option>
+              {opcoes.setores.map((setor) => (
+                <option key={setor} value={setor}>
+                  {setor}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ano
+            <select
+              aria-label="Ano"
+              value={filtro.ano}
+              onChange={(evento) => onFiltro({ ...filtro, ano: evento.target.value })}
+            >
+              <option value="">Todos</option>
+              {opcoes.anos.map((ano) => (
+                <option key={ano} value={ano}>
+                  {ano}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="sala-ciclo-btn-relatorio" onClick={exportarPdf} disabled={exportando}>
+            {exportando ? "Gerando PDF…" : "Exportar PDF"}
+          </button>
+          <a
+            className="sala-ciclo-btn-relatorio"
+            href="/sala/ciclo-de-vida/investimentos"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Relatório de investimentos
+          </a>
+          {avisoExport ? <span className="sala-ciclo-exportar-aviso">{avisoExport}</span> : null}
+        </div>
       </div>
 
       <section className="sala-ciclo-hero sala-ciclo-hero-eol" aria-label="Horizonte EOL · 10 anos">
@@ -1052,7 +1136,7 @@ function TelaCiclo({
               ? Math.max(12, Math.round((item.quantidade / maxEol) * 100))
               : 4;
             const drillId = `ciclo.eol.${item.ano}`;
-            const ativo = drill?.id === drillId;
+            const ativo = drill?.id === drillId || (!drill && filtro.ano === item.ano);
             const dim = drillAtivo && !ativo;
             const invest = item.investimento ?? 0;
             const pct = pctParque(invest, valorParqueNum);
@@ -1131,7 +1215,7 @@ function TelaCiclo({
               ? Math.max(12, Math.round((item.quantidade / maxEos) * 100))
               : 4;
             const drillId = `ciclo.eos.${item.ano}`;
-            const ativo = drill?.id === drillId;
+            const ativo = drill?.id === drillId || (!drill && filtro.ano === item.ano);
             const dim = drillAtivo && !ativo;
             const invest = item.investimento ?? 0;
             const pct = pctParque(invest, valorParqueNum);
@@ -1195,6 +1279,9 @@ function TelaCiclo({
                     <small>
                       {item.tag} · {item.criterios}
                     </small>
+                    {item.substituivel && item.os3Anos ? (
+                      <small className="sala-ciclo-os3">{textoOs3Anos(item.os3Anos)}</small>
+                    ) : null}
                   </div>
                   <span className="sala-numero sala-ciclo-linha-valor">{item.valorSubstituicao}</span>
                   <span className="sala-numero sala-ciclo-linha-pts">{item.pontos}</span>
@@ -1974,6 +2061,8 @@ function Conteudo({
   onSelecionarOs,
   onInteracaoChange,
   onAtualizar,
+  filtroCiclo,
+  onFiltroCiclo,
 }: {
   tela: TelaSala;
   dados: SalaSnapshot;
@@ -1984,6 +2073,8 @@ function Conteudo({
   onSelecionarOs?: (os: string) => void;
   onInteracaoChange?: (ativa: boolean) => void;
   onAtualizar?: () => void | Promise<void>;
+  filtroCiclo: FiltroCiclo;
+  onFiltroCiclo: (filtro: FiltroCiclo) => void;
 }) {
   if (tela === "agora") {
     return (
@@ -2006,7 +2097,7 @@ function Conteudo({
   }
   if (tela === "programadas") return <TelaProgramadas dados={dados} drill={drill} onDrill={onDrill} />;
   if (tela === "ciclo-de-vida") {
-    return <TelaCiclo dados={dados} drill={drill} onDrill={onDrill} />;
+    return <TelaCiclo dados={dados} drill={drill} onDrill={onDrill} filtro={filtroCiclo} onFiltro={onFiltroCiclo} />;
   }
   if (tela === "treinamentos") {
     return <TvTreinamentos onInteracaoChange={onInteracaoChange} />;
@@ -2054,6 +2145,7 @@ export function SalaApp({
   } | null>(null);
   const [mobile, setMobile] = useState(false);
   const [demoDrill, setDemoDrill] = useState(false);
+  const [filtroCiclo, setFiltroCiclo] = useState<FiltroCiclo>({ setor: "", ano: "" });
   /** Elementos clicados, para devolver o foco ao fechar (D10). */
   const focoDrillRef = useRef<HTMLElement | null>(null);
   const focoOsRef = useRef<HTMLElement | null>(null);
@@ -2411,7 +2503,14 @@ export function SalaApp({
       : (dados?.detalhes?.[drill.id] ?? [])
     : [];
   const cicloBucket = drill && dados && isCicloAnoDrill(drill.id) ? bucketCicloAno(dados, drill.id) : null;
-  const cicloItens = cicloBucket?.itens ?? [];
+  const cicloItens = (cicloBucket?.itens ?? []).filter((item) => mesmoSetor(item.setor, filtroCiclo.setor));
+  const drillIdCiclo = drill?.id;
+  const drillCicloAdotado = useRef<string | undefined>(undefined);
+  if (drillCicloAdotado.current !== drillIdCiclo) {
+    drillCicloAdotado.current = drillIdCiclo;
+    const proximo = adotarAnoDoDrill(filtroCiclo, drillIdCiclo);
+    if (proximo !== filtroCiclo) setFiltroCiclo(proximo);
+  }
   const recorteDoDrill = recorteInfo && drill && recorteInfo.id === drill.id ? recorteInfo : null;
   const drillContagem = drill
     ? isCicloAnoDrill(drill.id)
@@ -2483,6 +2582,8 @@ export function SalaApp({
                         onSelecionarOs={selecionarOs}
                         onInteracaoChange={onInteracaoCompras}
                         onAtualizar={carregar}
+                        filtroCiclo={filtroCiclo}
+                        onFiltroCiclo={setFiltroCiclo}
                       />
                     ) : null}
                   </>

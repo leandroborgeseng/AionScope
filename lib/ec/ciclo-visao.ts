@@ -1,0 +1,259 @@
+/**
+ * Visão do Ciclo de vida compartilhada pela tela e pelo PDF.
+ * Os números saem dos buckets do snapshot (mesma carga da TV).
+ */
+import type { ContagemOs3Anos } from "@/lib/ec/ciclo-os";
+import { parseMoeda, semAcento } from "@/lib/ec/texto";
+import type { CicloPrevisaoAno, SalaSnapshot } from "@/lib/ec/snapshot-tipos";
+
+/** Cores da Sala (docs/design/sala/tokens.css), as mesmas da tela. */
+export const CORES_CICLO = {
+  azul: "#2C66AB",
+  azulEscuro: "#1D4A80",
+  verde: "#97C752",
+  texto: "#12233A",
+  texto2: "#4E6079",
+  fundo: "#F3F6FA",
+  borda: "#DCE4EE",
+  trilho: "#E3EAF3",
+  alerta: "#D9620F",
+  branco: "#FFFFFF",
+} as const;
+
+export type FiltroCiclo = {
+  setor: string;
+  ano: string;
+};
+
+export type LinhaEquipamentoCiclo = {
+  origem: "EOL" | "EOS";
+  ano: string;
+  tag: string;
+  equipamento: string;
+  setor: string;
+  data: string;
+  valor: string;
+  substituivel: boolean;
+  os3Anos: ContagemOs3Anos | null;
+};
+
+export type DocumentoCiclo = {
+  titulo: "Ciclo de vida";
+  setorRotulo: string;
+  anoRotulo: string;
+  geradoEm: string;
+  usuario: string;
+  /** Linha de PDF_TITULAR, ou null se a env está ausente/vazia. */
+  titular: string | null;
+  resumo: {
+    valorParque: string;
+    emCiclo: number;
+    eolHorizonte: number;
+    eosHorizonte: number;
+    fimDeServico: number;
+    equipamentos: number;
+    substituiveis: number;
+  };
+  eol: CicloPrevisaoAno[];
+  eos: CicloPrevisaoAno[];
+  fimDeVida: SalaSnapshot["ciclo"]["fimDeVida"];
+  histograma: SalaSnapshot["ciclo"]["histograma"];
+  valorParqueNumero: number;
+  equipamentos: LinhaEquipamentoCiclo[];
+};
+
+export function formatoMoedaCurto(valor: number) {
+  if (!Number.isFinite(valor) || valor <= 0) return "—";
+  return valor.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+  });
+}
+
+export function pctParque(investimento: number, valorParque: number) {
+  if (!valorParque || valorParque <= 0 || !investimento) return 0;
+  return Math.round((investimento / valorParque) * 1000) / 10;
+}
+
+export function formatarGeracao(instante: Date) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(instante);
+}
+
+/**
+ * Linha do titular (PDF_TITULAR). Ausente, vazia ou só espaços → null.
+ * Não registra o valor.
+ */
+export function linhaTitularPdf(bruto: string | null | undefined = process.env.PDF_TITULAR) {
+  if (typeof bruto !== "string") return null;
+  const texto = bruto.trim();
+  if (!texto) return null;
+  return texto.slice(0, 160);
+}
+
+export function anoDoDrill(drillId: string | null | undefined) {
+  const match = /^ciclo\.(eol|eos)\.(\d{4})$/.exec(drillId ?? "");
+  return match?.[2] ?? "";
+}
+
+/** Ao abrir um ano na tela, o filtro de ano do PDF nasce desse ano. */
+export function adotarAnoDoDrill(atual: FiltroCiclo, drillId: string | null | undefined): FiltroCiclo {
+  const ano = anoDoDrill(drillId);
+  if (!ano || atual.ano === ano) return atual;
+  return { ...atual, ano };
+}
+
+export function filtroCicloDe(setor: string | null | undefined, ano: string | null | undefined): FiltroCiclo {
+  const setorLimpo = (setor ?? "").trim();
+  const anoLimpo = (ano ?? "").trim();
+  return {
+    setor: setorLimpo.slice(0, 80),
+    ano: /^\d{4}$/.test(anoLimpo) ? anoLimpo : "",
+  };
+}
+
+export function mesmoSetor(setorItem: string | null | undefined, setorFiltro: string) {
+  if (!setorFiltro.trim()) return true;
+  return semAcento(setorItem) === semAcento(setorFiltro);
+}
+
+export function opcoesFiltroCiclo(ciclo: SalaSnapshot["ciclo"]) {
+  const setores = new Set<string>();
+  for (const bucket of [...ciclo.previsaoEol, ...ciclo.previsaoEos]) {
+    for (const item of bucket.itens) {
+      if (item.setor && item.setor !== "—") setores.add(item.setor);
+    }
+  }
+  return {
+    setores: [...setores].sort((a, b) => a.localeCompare(b, "pt-BR")),
+    anos: ciclo.previsaoEol.map((bucket) => bucket.ano),
+  };
+}
+
+export function textoOs3Anos(contagem: ContagemOs3Anos | null | undefined) {
+  if (!contagem) return null;
+  return `OS 3 anos: ${contagem.total} · ${contagem.corretivas} corretivas · ${contagem.preventivas} preventivas · ${contagem.calibracoes} calibração · ${contagem.segurancaEletrica} seg. elétrica`;
+}
+
+function bucketFiltrado(bucket: CicloPrevisaoAno, filtro: FiltroCiclo, aplicarAno: boolean): CicloPrevisaoAno {
+  if (aplicarAno && filtro.ano && bucket.ano !== filtro.ano) {
+    return { ...bucket, quantidade: 0, investimento: 0, itens: [] };
+  }
+  if (!filtro.setor) return bucket;
+  const itens = bucket.itens.filter((item) => mesmoSetor(item.setor, filtro.setor));
+  const investimento = itens.reduce((soma, item) => soma + (parseMoeda(item.valorSubstituicao) ?? 0), 0);
+  return { ...bucket, itens, quantidade: itens.length, investimento };
+}
+
+export function visaoCiclo(
+  ciclo: SalaSnapshot["ciclo"],
+  filtro: FiltroCiclo,
+  opts?: { aplicarAno?: boolean },
+) {
+  const aplicarAno = Boolean(opts?.aplicarAno);
+  const previsaoEol = ciclo.previsaoEol.map((bucket) => bucketFiltrado(bucket, filtro, aplicarAno));
+  const previsaoEos = ciclo.previsaoEos.map((bucket) => bucketFiltrado(bucket, filtro, aplicarAno));
+  const fimDeVida = filtro.setor
+    ? ciclo.fimDeVida.filter((item) => item.setor && mesmoSetor(item.setor, filtro.setor))
+    : ciclo.fimDeVida;
+  const vencem10Anos = filtro.setor || (aplicarAno && filtro.ano)
+    ? previsaoEol.reduce((soma, bucket) => soma + bucket.quantidade, 0)
+    : ciclo.vencem10Anos;
+  const vencem5Anos = filtro.setor || (aplicarAno && filtro.ano)
+    ? previsaoEol.slice(0, 5).reduce((soma, bucket) => soma + bucket.quantidade, 0)
+    : ciclo.vencem5Anos;
+  const vencemEos10Anos = filtro.setor || (aplicarAno && filtro.ano)
+    ? previsaoEos.reduce((soma, bucket) => soma + bucket.quantidade, 0)
+    : ciclo.vencemEos10Anos;
+  const valorFim = fimDeVida.reduce((soma, item) => soma + (parseMoeda(item.valorSubstituicao) ?? 0), 0);
+  return {
+    previsaoEol,
+    previsaoEos,
+    fimDeVida,
+    vencem10Anos,
+    vencem5Anos,
+    vencemEos10Anos,
+    quantidadeFimDeVida: filtro.setor ? fimDeVida.length : ciclo.quantidadeFimDeVida,
+    valorSubstituicaoFimDeVida: filtro.setor
+      ? valorFim > 0
+        ? formatoMoedaCurto(valorFim)
+        : "—"
+      : ciclo.valorSubstituicaoFimDeVida,
+  };
+}
+
+function linhaDeItem(
+  origem: "EOL" | "EOS",
+  ano: string,
+  item: CicloPrevisaoAno["itens"][number],
+): LinhaEquipamentoCiclo {
+  const substituivel = item.substituivel === true;
+  return {
+    origem,
+    ano,
+    tag: item.tag,
+    equipamento: item.equipamento,
+    setor: item.setor,
+    data: item.data,
+    valor: item.valorSubstituicao,
+    substituivel,
+    os3Anos: substituivel ? (item.os3Anos ?? null) : null,
+  };
+}
+
+export function montarDocumentoCiclo(entrada: {
+  ciclo: SalaSnapshot["ciclo"];
+  filtro: FiltroCiclo;
+  agora: Date;
+  usuario: string;
+  titular: string | null;
+}): DocumentoCiclo {
+  const painel = visaoCiclo(entrada.ciclo, entrada.filtro, { aplicarAno: false });
+  const detalhe = visaoCiclo(entrada.ciclo, entrada.filtro, { aplicarAno: true });
+  const equipamentos: LinhaEquipamentoCiclo[] = [];
+  for (const bucket of detalhe.previsaoEol) {
+    for (const item of bucket.itens) equipamentos.push(linhaDeItem("EOL", bucket.ano, item));
+  }
+  for (const bucket of detalhe.previsaoEos) {
+    for (const item of bucket.itens) equipamentos.push(linhaDeItem("EOS", bucket.ano, item));
+  }
+  equipamentos.sort(
+    (a, b) =>
+      a.ano.localeCompare(b.ano) ||
+      a.origem.localeCompare(b.origem) ||
+      a.equipamento.localeCompare(b.equipamento, "pt-BR") ||
+      a.tag.localeCompare(b.tag),
+  );
+  const substituiveis = equipamentos.filter((item) => item.substituivel).length;
+  return {
+    titulo: "Ciclo de vida",
+    setorRotulo: entrada.filtro.setor || "Todos",
+    anoRotulo: entrada.filtro.ano || "Todos",
+    geradoEm: formatarGeracao(entrada.agora),
+    usuario: entrada.usuario.trim() || "sessão",
+    titular: entrada.titular,
+    resumo: {
+      valorParque: entrada.ciclo.valorSubstituicaoParque,
+      emCiclo: entrada.ciclo.emCiclo,
+      eolHorizonte: painel.vencem10Anos,
+      eosHorizonte: painel.vencemEos10Anos,
+      fimDeServico: painel.quantidadeFimDeVida,
+      equipamentos: equipamentos.length,
+      substituiveis,
+    },
+    eol: painel.previsaoEol,
+    eos: painel.previsaoEos,
+    fimDeVida: painel.fimDeVida,
+    histograma: entrada.ciclo.histograma,
+    valorParqueNumero: entrada.ciclo.valorSubstituicaoParqueNumero,
+    equipamentos,
+  };
+}
