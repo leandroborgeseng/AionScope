@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Database from "better-sqlite3";
-import { aplicarMigration022OsHistorico } from "@/lib/db/migrations/022_os_historico";
+import { aplicarMigration024OsHistorico } from "@/lib/db/migrations/024_os_historico";
 import { contarOsPorTag, inicioJanelaOs, rotuloJanelaOs } from "@/lib/ec/ciclo-os";
 import { coberturaOsMeses, lerOsHistorico, mesclarOs, salvarOsHistorico } from "@/lib/ec/os-historico";
 
 function banco() {
   const db = new Database(":memory:");
   db.exec(`CREATE TABLE schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL);`);
-  aplicarMigration022OsHistorico(db);
+  aplicarMigration024OsHistorico(db);
   return db;
 }
 

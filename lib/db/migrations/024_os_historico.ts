@@ -1,13 +1,13 @@
 /**
- * 022 — Histórico próprio de OS (Ciclo de vida, janela de 36 meses).
+ * 024 — Histórico próprio de OS (Ciclo de vida, janela de 36 meses).
  * Aditiva: só CREATE TABLE/INDEX IF NOT EXISTS. Nunca apaga nem recria linhas.
  * Guarda só o necessário para contar (OS, Tag, Abertura, tipos); sem responsável nem custo.
  */
 import type Database from "better-sqlite3";
 
-export const MIGRATION_OS_HISTORICO = "022_os_historico";
+export const MIGRATION_OS_HISTORICO = "024_os_historico";
 
-export function aplicarMigration022OsHistorico(db: Database.Database, nome = MIGRATION_OS_HISTORICO) {
+export function aplicarMigration024OsHistorico(db: Database.Database, nome = MIGRATION_OS_HISTORICO) {
   const tx = db.transaction(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS os_historico (
@@ -29,7 +29,7 @@ export function aplicarMigration022OsHistorico(db: Database.Database, nome = MIG
     `);
     const aplicada = db.prepare("SELECT id FROM schema_migrations WHERE name = ?").get(nome);
     if (!aplicada) {
-      db.prepare("INSERT INTO schema_migrations (id, name, applied_at) VALUES (22, ?, ?)").run(
+      db.prepare("INSERT INTO schema_migrations (id, name, applied_at) VALUES (24, ?, ?)").run(
         nome,
         new Date().toISOString(),
       );
