@@ -362,11 +362,13 @@ function SalaCicloAnoOverlay({
   drill,
   itens,
   investimento,
+  janelaOsMeses,
   onLimpar,
 }: {
   drill: SalaDrillSelecao;
   itens: CicloAnoItem[];
   investimento?: number;
+  janelaOsMeses?: number;
   onLimpar: () => void;
 }) {
   const modo = cicloDrillModo(drill.id) ?? "eol";
@@ -428,7 +430,7 @@ function SalaCicloAnoOverlay({
                   {item.tag} · {item.setor}
                 </small>
                 {item.substituivel && item.os3Anos ? (
-                  <small className="sala-ciclo-os3">{textoOs3Anos(item.os3Anos)}</small>
+                  <small className="sala-ciclo-os3">{textoOs3Anos(item.os3Anos, janelaOsMeses)}</small>
                 ) : null}
               </div>
               <span className="sala-numero sala-ciclo-ano-data">{item.data}</span>
@@ -1280,7 +1282,7 @@ function TelaCiclo({
                       {item.tag} · {item.criterios}
                     </small>
                     {item.substituivel && item.os3Anos ? (
-                      <small className="sala-ciclo-os3">{textoOs3Anos(item.os3Anos)}</small>
+                      <small className="sala-ciclo-os3">{textoOs3Anos(item.os3Anos, ciclo.janelaOsMeses)}</small>
                     ) : null}
                   </div>
                   <span className="sala-numero sala-ciclo-linha-valor">{item.valorSubstituicao}</span>
@@ -2596,6 +2598,7 @@ export function SalaApp({
               drill={drill}
               itens={cicloItens}
               investimento={cicloBucket?.investimento}
+              janelaOsMeses={dados?.ciclo.janelaOsMeses}
               onLimpar={limparDrill}
             />
           ) : null}

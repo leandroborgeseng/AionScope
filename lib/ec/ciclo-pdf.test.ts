@@ -311,11 +311,11 @@ test("equipamentos saem agrupados por setor com subtotais e contagem de OS > 0",
   assert.equal(uti.subtotal.os.total, 9);
   const tudo = (await paginas(await abrir(pdf))).map((f) => f.texto).join(" ");
   assert.match(tudo, /Equipamentos por setor/);
-  assert.ok(tudo.indexOf("CME · 2 equipamento(s)") < tudo.indexOf("UTI · 2 equipamento(s)"));
-  assert.ok(tudo.indexOf("AUTOCLAVE ZZTESTE") < tudo.indexOf("UTI · 2 equipamento(s)"));
-  assert.ok(tudo.indexOf("EQUIPAMENTO ZZTESTE 1") > tudo.indexOf("UTI · 2 equipamento(s)"));
+  assert.ok(tudo.indexOf("CME · 2 equipamentos") < tudo.indexOf("UTI · 2 equipamentos"));
+  assert.ok(tudo.indexOf("AUTOCLAVE ZZTESTE") < tudo.indexOf("UTI · 2 equipamentos"));
+  assert.ok(tudo.indexOf("EQUIPAMENTO ZZTESTE 1") > tudo.indexOf("UTI · 2 equipamentos"));
   assert.match(tudo, /Subtotal CME: 2 equip\..*OS 24 meses \(2 substituíveis\): 10/);
-  assert.match(tudo, /Subtotal UTI: 2 equip\..*OS 24 meses \(1 substituíveis\): 9/);
+  assert.match(tudo, /Subtotal UTI: 2 equip\..*OS 24 meses \(1 substituível\): 9/);
 });
 
 test("sem histórico de OS o PDF não inventa zero", async () => {
@@ -328,4 +328,20 @@ test("sem histórico de OS o PDF não inventa zero", async () => {
   const tudo = (await paginas(await abrir(pdf))).map((f) => f.texto).join(" ");
   assert.match(tudo, /histórico indisponível/);
   assert.match(tudo, /sem histórico/);
+});
+
+test("concordância no PDF: 1 equipamento, 1 substituível, 1 corretiva; janela de 36 meses no rótulo", async () => {
+  const { snap } = snapshotZz();
+  for (const bucket of snap.ciclo.previsaoEos) {
+    bucket.itens = [];
+    bucket.quantidade = 0;
+  }
+  snap.ciclo.janelaOsMeses = 36;
+  const pdf = await renderizarPdfCiclo({ snapshot: snap, filtro: filtro(), agora: AGORA, usuario: USUARIO, titular: null });
+  const tudo = (await paginas(await abrir(pdf))).map((f) => f.texto).join(" ");
+  assert.match(tudo, /CME · 1 equipamento(?!s)/);
+  assert.match(tudo, /UTI · 2 equipamentos/);
+  assert.match(tudo, /Subtotal CME: 1 equip\..*OS 36 meses \(1 substituível\): 1 · 1 corretiva(?!s)/);
+  assert.match(tudo, /Subtotal UTI: 2 equip\..*OS 36 meses \(1 substituível\)/);
+  assert.doesNotMatch(tudo, /1 substituíveis|1 corretivas|1 equipamento\(s\)|equipamento\(s\)/);
 });

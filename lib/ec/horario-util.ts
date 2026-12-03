@@ -1,25 +1,44 @@
 import { addDays } from "date-fns";
+import { ehFeriadoAutomatico } from "@/lib/ec/feriados";
+
+export const HORA_INICIO_PADRAO = 7;
+export const HORA_FIM_PADRAO = 17;
 
 export type HorarioUtilConfig = {
   inicio: number;
   fim: number;
+  /** Feriados manuais (EC_FERIADOS). */
   feriados: Set<string>;
+  /** Soma os feriados nacionais, de SP e de Franca (calculados). Ausente = desligado. */
+  automaticos?: boolean;
 };
 
-export function horarioUtilConfig(env: NodeJS.ProcessEnv = process.env): HorarioUtilConfig {
-  const inicio = Number(env.EC_HORA_INICIO ?? 7);
-  const fim = Number(env.EC_HORA_FIM ?? 17);
+/** Hora do relógio ("7", "7.5", "07:30"); vazio, texto ou fora de 0–24 vira null. */
+export function parseHora(valor: string | undefined | null): number | null {
+  const bruto = (valor ?? "").trim();
+  if (!bruto) return null;
+  const hm = /^(\d{1,2}):(\d{2})$/.exec(bruto);
+  const n = hm ? Number(hm[1]) + Number(hm[2]) / 60 : /^\d+([.,]\d+)?$/.test(bruto) ? Number(bruto.replace(",", ".")) : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > 24) return null;
+  return n;
+}
+
+export function horarioUtilConfig(env: Record<string, string | undefined> = process.env): HorarioUtilConfig {
+  let inicio = parseHora(env.EC_HORA_INICIO) ?? HORA_INICIO_PADRAO;
+  let fim = parseHora(env.EC_HORA_FIM) ?? HORA_FIM_PADRAO;
+  // Expediente vazio ou invertido nunca vale: volta ao padrão 7–17h.
+  if (fim <= inicio) {
+    inicio = HORA_INICIO_PADRAO;
+    fim = HORA_FIM_PADRAO;
+  }
   const feriados = new Set(
     (env.EC_FERIADOS ?? "")
       .split(",")
       .map((item) => item.trim())
       .filter((item) => /^\d{4}-\d{2}-\d{2}$/.test(item)),
   );
-  return {
-    inicio: Number.isFinite(inicio) ? inicio : 7,
-    fim: Number.isFinite(fim) ? fim : 17,
-    feriados,
-  };
+  const desligado = /^(0|false|nao|não|off)$/i.test((env.EC_FERIADOS_AUTOMATICOS ?? "").trim());
+  return { inicio, fim, feriados, automaticos: !desligado };
 }
 
 function isoDay(day: Date) {
@@ -35,7 +54,9 @@ function startOfDay(day: Date) {
 export function isDiaUtil(day: Date, config: HorarioUtilConfig) {
   const dow = day.getDay();
   if (dow === 0 || dow === 6) return false;
-  return !config.feriados.has(isoDay(day));
+  const dia = isoDay(day);
+  if (config.feriados.has(dia)) return false;
+  return !(config.automaticos && ehFeriadoAutomatico(day.getFullYear(), dia));
 }
 
 export function dentroDoExpediente(moment: Date, config: HorarioUtilConfig) {

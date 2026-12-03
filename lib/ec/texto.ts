@@ -46,3 +46,8 @@ export function classeManutencao(tipo: string | null | undefined): ClasseManuten
 export function classeDemanda(classe: ClasseManutencao) {
   return classe === "corretiva" || classe === "compra" || classe === "externa" || classe === "devolucao" || classe === "outro";
 }
+
+/** "1 corretiva", "2 corretivas": singular só para exatamente 1. */
+export function contagemPt(n: number, singular: string, plural: string) {
+  return `${n} ${n === 1 ? singular : plural}`;
+}

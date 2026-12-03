@@ -20,7 +20,9 @@ import { montarOsDetalhe } from "./os-detalhe";
 import { comparativoProgramadas, recortesEnvelhecimento, recortesFluxo } from "./sala-recortes";
 import { situacaoPrimeiroAtendimento, type SituacaoOs } from "./situacao";
 import type { LinhaDrillEquip, LinhaFila, SalaSnapshot, TelaSala } from "./snapshot-tipos";
-import { contagemDoEquipamento, contarOsPorTag, equipamentoSubstituivel } from "./ciclo-os";
+import { getDb } from "@/lib/db/client";
+import { contagemDoEquipamento, contarOsPorTag, equipamentoSubstituivel, inicioJanelaOs, JANELA_OS_MESES } from "./ciclo-os";
+import { coberturaOsMeses, lerOsHistorico, mesclarOs, salvarOsHistorico } from "./os-historico";
 import { classeDemanda, classeManutencao, parseMoeda, semAcento, texto, type ClasseManutencao } from "./texto";
 
 const FILA_LIMITE = 8;
@@ -69,6 +71,8 @@ export type DadosSala = {
   osParaCiclo?: OsAnaliticoItem[];
   /** Histórico de 24 meses indisponível: substituíveis ficam sem contagem. */
   erroOsCiclo?: string;
+  /** Meses cobertos por osParaCiclo (24 da API; até 36 com o histórico guardado). Padrão 24. */
+  janelaOsMeses?: number;
   erroEquipamentos?: string;
   erroDisponibilidade?: string;
   erroCronograma?: string;
@@ -466,7 +470,7 @@ export function montarSnapshotDeDados(
     itens: [],
   }));
   const limite10Anos = new Date(anoAtual + 10, 11, 31, 23, 59, 59, 999);
-  const mapaOsCiclo = dados.erroOsCiclo ? null : contarOsPorTag(dados.osParaCiclo ?? dados.os, agora);
+  const mapaOsCiclo = dados.erroOsCiclo ? null : contarOsPorTag(dados.osParaCiclo ?? dados.os, agora, dados.janelaOsMeses ?? JANELA_OS_MESES);
 
   for (const item of ativos) {
     const aquisicao = parsePbiDate(item.DataDeAquisicao) || parsePbiDate(item["DataDeInstalação"]);
@@ -845,6 +849,7 @@ export function montarSnapshotDeDados(
       })(),
     },
     ciclo: {
+      janelaOsMeses: dados.janelaOsMeses ?? JANELA_OS_MESES,
       trilha: [
         { etapa: "Aquisição", quantidade: manuais?.aquisicoes.length ?? null },
         { etapa: "Recebimento", quantidade: null },
@@ -1039,6 +1044,21 @@ export async function carregarDadosSala(): Promise<{ dados: DadosSala; agora: Da
     erroCronograma: cronograma.ok ? undefined : cronograma.message,
     erroTmef: tmef.ok ? undefined : tmef.message,
   };
+  if (dados.osParaCiclo) {
+    // Guarda o que a API devolveu e soma o histórico (cobre além dos 24 meses). Falha aqui não derruba a carga.
+    try {
+      const db = getDb();
+      salvarOsHistorico(db, dados.osParaCiclo, agora);
+      const meses = coberturaOsMeses(db, agora);
+      dados.janelaOsMeses = meses;
+      if (meses > JANELA_OS_MESES) {
+        const desde = inicioJanelaOs(agora, meses).getTime();
+        dados.osParaCiclo = mesclarOs(dados.osParaCiclo, lerOsHistorico(db, desde)) as OsAnaliticoItem[];
+      }
+    } catch {
+      dados.janelaOsMeses = JANELA_OS_MESES;
+    }
+  }
   cacheDados.valor = { dados, agora };
   cacheDados.expira = Date.now() + 60_000;
   return { dados, agora };
