@@ -60,7 +60,7 @@ Filtros ficam na URL (`?from=&to=&empresas=&setores=...`) para compartilhar a vi
 
 Rota fullscreen `/sala` para TV 1920×1080. Snapshot em `/api/sala/snapshot` (cache 60s). Dados PBI da empresa `2` (HSJ) por padrão.
 
-Horário útil da EC: **seg–sex 07:00–17:00** (`EC_HORA_INICIO` / `EC_HORA_FIM`). Fora disso a TV mostra plantão da Manutenção. Feriados: `EC_FERIADOS` (lista `YYYY-MM-DD`) e/ou tabela em `/sala/registros`.
+Horário útil da EC: **seg–sex 07:00–17:00** (`EC_HORA_INICIO` / `EC_HORA_FIM`). Fora disso a TV mostra plantão da Manutenção. O indicador de % 1º atendimento no prazo (`/indicadores/sla-criticidade`) usa esse mesmo expediente e só conta OS abertas a partir de **01/08/2026**. Feriados nacionais automáticos ficam para uma evolução; hoje: `EC_FERIADOS` (lista `YYYY-MM-DD`) e/ou tabela em `/sala/registros`.
 
 Compras por e-mail (Outlook AION): configure o app no Entra (`docs/sala/m365-setup.md`) e as variáveis `M365_*` no Coolify. Enquanto isso, a tela `/sala/compras` fica no funil vazio.
 

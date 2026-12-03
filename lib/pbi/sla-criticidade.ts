@@ -2,6 +2,7 @@
  * SLA 1º atendimento por criticidade do equipamento (parque), alinhado à QMentum.
  * Evento = somente DataDoAtendimento. Metas em horas úteis (business-hours).
  */
+import { horarioUtilConfig } from "@/lib/ec/horario-util";
 import { BUSINESS_HOURS_LABEL, diffBusinessHours } from "./business-hours";
 import { isCorretiva } from "./filters";
 import {
@@ -45,6 +46,40 @@ export const META_HORAS_UTEIS_POR_FAIXA: Record<Exclude<FaixaCriticidadeQmentum,
 
 export function regraMetasCriticidade() {
   return `Crítico ${META_HORAS_UTEIS_POR_FAIXA.Crítico}h úteis · Semicrítico ${META_HORAS_UTEIS_POR_FAIXA.Semicrítico}h úteis · Não crítico ${META_HORAS_UTEIS_POR_FAIXA["Não crítico"]}h úteis (${BUSINESS_HOURS_LABEL})`;
+}
+
+/**
+ * Início da medição do % 1º atendimento no prazo.
+ * Meses anteriores a ago/2026 ficam de fora: a operação ainda não estava implantada.
+ * Feriados nacionais automáticos ficam para uma evolução; hoje só entram se EC_FERIADOS estiver configurado.
+ */
+export const SLA_CRITICIDADE_INICIO_ISO = "2026-08-01";
+
+export function inicioSlaCriticidade(): Date {
+  return new Date(2026, 7, 1, 0, 0, 0, 0);
+}
+
+/** Nota curta para a tela (horário vem do expediente da EC: EC_HORA_INICIO / EC_HORA_FIM, padrão 7h–17h). */
+export function notaSlaCriticidade(config = horarioUtilConfig()) {
+  return `Desde ago/2026 · horas úteis (seg–sex ${config.inicio}h–${config.fim}h)`;
+}
+
+/** Recorta o intervalo rolante para não incluir meses anteriores a 01/08/2026. */
+export function recorteSlaCriticidade(range: RollingYearRange): RollingYearRange {
+  const corte = inicioSlaCriticidade();
+  if (range.start.getTime() >= corte.getTime()) return range;
+  if (range.end.getTime() < corte.getTime()) {
+    return { ...range, start: corte, fromISO: SLA_CRITICIDADE_INICIO_ISO, months: [], label: notaSlaCriticidade() };
+  }
+  const months = range.months.filter((m) => new Date(m.year, m.month, 1).getTime() >= corte.getTime());
+  const last = months[months.length - 1];
+  return {
+    ...range,
+    start: corte,
+    fromISO: SLA_CRITICIDADE_INICIO_ISO,
+    months,
+    label: months.length ? `${months[0].label} – ${last.label}` : notaSlaCriticidade(),
+  };
 }
 
 /**
@@ -154,6 +189,7 @@ export function buildSlaCriticidade(
   medicalIds: Set<number>,
   equipamentos: EquipamentoItem[],
 ) {
+  range = recorteSlaCriticidade(range);
   const index: EquipamentoIndex = buildEquipamentoIndex(equipamentos);
   const semTag: OsAnaliticoItem[] = [];
   const tagForaDoIndice: OsAnaliticoItem[] = [];
