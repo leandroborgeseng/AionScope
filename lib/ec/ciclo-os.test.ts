@@ -6,12 +6,12 @@ import { after, test } from "node:test";
 import { EMPTY_FILTERS } from "@/lib/pbi/filters";
 import { closeDbForTests } from "@/lib/db/client";
 import {
-  aberturaNaJanela3Anos,
+  aberturaNaJanelaOs,
   classeOsCiclo,
   contagemDoEquipamento,
   contarOsPorTag,
   equipamentoSubstituivel,
-  inicioJanela3Anos,
+  inicioJanelaOs,
 } from "@/lib/ec/ciclo-os";
 import { agoraFixtureSala, dadosFixtureSala } from "@/lib/ec/fixture-sala-drilldown";
 import { montarSnapshotDeDados, parametrosOsCiclo } from "@/lib/ec/montar-snapshot";
@@ -28,16 +28,16 @@ function os(parcial: { Tag: string; Abertura: string; TipoDeManutencao?: string;
   };
 }
 
-test("janela de 3 anos inclui o instante exato e exclui 1 segundo antes e depois de agora", () => {
-  const limite = inicioJanela3Anos(agora);
-  assert.equal(limite.getFullYear(), 2023);
+test("janela de 24 meses inclui o instante exato e exclui 1 segundo antes e depois de agora", () => {
+  const limite = inicioJanelaOs(agora);
+  assert.equal(limite.getFullYear(), 2024);
   assert.equal(limite.getMonth(), 5);
   assert.equal(limite.getDate(), 15);
   assert.equal(limite.getHours(), 10);
-  assert.equal(aberturaNaJanela3Anos(new Date(2023, 5, 15, 10, 0, 0), agora), true);
-  assert.equal(aberturaNaJanela3Anos(new Date(2023, 5, 15, 9, 59, 59), agora), false);
-  assert.equal(aberturaNaJanela3Anos(new Date(2026, 5, 15, 10, 0, 0), agora), true);
-  assert.equal(aberturaNaJanela3Anos(new Date(2026, 5, 15, 10, 0, 1), agora), false);
+  assert.equal(aberturaNaJanelaOs(new Date(2024, 5, 15, 10, 0, 0), agora), true);
+  assert.equal(aberturaNaJanelaOs(new Date(2024, 5, 15, 9, 59, 59), agora), false);
+  assert.equal(aberturaNaJanelaOs(new Date(2026, 5, 15, 10, 0, 0), agora), true);
+  assert.equal(aberturaNaJanelaOs(new Date(2026, 5, 15, 10, 0, 1), agora), false);
 });
 
 test("classifica corretiva, preventiva, calibração e segurança elétrica sem duplicar a regra", () => {
@@ -52,9 +52,9 @@ test("classifica corretiva, preventiva, calibração e segurança elétrica sem 
 test("conta só o que cai na janela e junta a tag sem acento", () => {
   const mapa = contarOsPorTag(
     [
-      os({ Tag: "zzteste-1", Abertura: "15/06/2023 10:00:00", TipoDeManutencao: "A - Corretiva" }),
-      os({ Tag: "ZZTESTE-1", Abertura: "15/06/2023 09:59:59", TipoDeManutencao: "A - Corretiva" }),
-      os({ Tag: "ZZTESTE-1", Abertura: "15/06/2023 10:00:01", TipoDeManutencao: "Preventiva" }),
+      os({ Tag: "zzteste-1", Abertura: "15/06/2024 10:00:00", TipoDeManutencao: "A - Corretiva" }),
+      os({ Tag: "ZZTESTE-1", Abertura: "15/06/2024 09:59:59", TipoDeManutencao: "A - Corretiva" }),
+      os({ Tag: "ZZTESTE-1", Abertura: "15/06/2024 10:00:01", TipoDeManutencao: "Preventiva" }),
       os({ Tag: "ZZTESTE-1", Abertura: "15/06/2026 10:00:00", TipoDeManutencao: "Calibração" }),
       os({ Tag: "ZZTESTE-1", Abertura: "15/06/2026 10:00:01", TipoDeManutencao: "Segurança Elétrica" }),
       os({ Tag: "ZZTESTE-1", Abertura: "01/01/2025 08:00:00", Tipo: "Compra de peça" }),
@@ -82,7 +82,7 @@ test("só equipamento substituível recebe a contagem", () => {
   assert.deepEqual(vazia, { total: 0, corretivas: 0, preventivas: 0, calibracoes: 0, segurancaEletrica: 0 });
 });
 
-test("a consulta de OS do ciclo pede o período Todos, separado da sala", () => {
+test("a consulta de OS do ciclo pede DoisAnosCorrente (Todos dá HTTP 500), separado da sala", () => {
   const params = parametrosOsCiclo({
     ...EMPTY_FILTERS,
     from: "2024-01-01",
@@ -90,11 +90,11 @@ test("a consulta de OS do ciclo pede o período Todos, separado da sala", () => 
     tipoManutencao: "Todos",
     somenteMedicos: true,
   });
-  assert.equal(params.get("periodo"), "Todos");
+  assert.equal(params.get("periodo"), "DoisAnosCorrente");
   assert.equal(params.get("qtdPorPagina"), "100000");
 });
 
-test("o snapshot marca substituível e aplica a janela móvel de 3 anos", () => {
+test("o snapshot marca substituível e aplica a janela móvel de 24 meses", () => {
   const dir = mkdtempSync(path.join(nodeOs.tmpdir(), "ciclo-os-"));
   const anterior = process.env.DATABASE_PATH;
   process.env.DATABASE_PATH = path.join(dir, "t.sqlite");
@@ -131,8 +131,8 @@ test("o snapshot marca substituível e aplica a janela móvel de 3 anos", () => 
       },
     ];
     dados.osParaCiclo = [
-      { Tag: "zzteste-sub", Abertura: "15/10/2023 10:00:00", TipoDeManutencao: "A - Corretiva", Tipo: "" },
-      { Tag: "ZZTESTE-SUB", Abertura: "15/10/2023 09:59:59", TipoDeManutencao: "A - Corretiva", Tipo: "" },
+      { Tag: "zzteste-sub", Abertura: "15/10/2024 10:00:00", TipoDeManutencao: "A - Corretiva", Tipo: "" },
+      { Tag: "ZZTESTE-SUB", Abertura: "15/10/2024 09:59:59", TipoDeManutencao: "A - Corretiva", Tipo: "" },
       { Tag: "ZZTESTE-FIXO", Abertura: "01/01/2025 10:00:00", TipoDeManutencao: "Preventiva", Tipo: "" },
     ] as OsAnaliticoItem[];
     const snap = montarSnapshotDeDados(dados, agoraFixtureSala());
@@ -160,4 +160,20 @@ test("o snapshot marca substituível e aplica a janela móvel de 3 anos", () => 
 
 after(() => {
   closeDbForTests();
+});
+
+test("formato real da API: tag HSJ-xxxxx e Abertura dd/MM/yyyy HH:mm contam > 0 na janela", () => {
+  const agoraReal = new Date(2026, 11, 2, 22, 0, 0);
+  const mapa = contarOsPorTag(
+    [
+      os({ Tag: "HSJ-00249", Abertura: "01/12/2026 02:21", TipoDeManutencao: "A - CORRETIVA ENGENHARIA CLÍNICA" }),
+      os({ Tag: "HSJ-00249", Abertura: "03/12/2024 10:00", TipoDeManutencao: "A - PREVENTIVA EQUIPAMENTOS MÉDICOS" }),
+      os({ Tag: "HSJ-00249", Abertura: "01/12/2024 23:59", TipoDeManutencao: "A - CALIBRAÇÃO DE EQUIPAMENTOS MÉDICOS" }),
+      os({ Tag: "HSJ-00249", Abertura: "05/05/2025 08:00", TipoDeManutencao: "A - SEGURANÇA ELÉTRICA EQUIPAMENTOS MÉDICOS" }),
+      os({ Tag: "HSJ-00249", Abertura: "05/06/2025 08:00", TipoDeManutencao: "A - MAN. EXTERNA ENGENHARIA CLÍNICA" }),
+    ],
+    agoraReal,
+  );
+  assert.deepEqual(mapa.get("HSJ-00249"), { total: 4, corretivas: 2, preventivas: 1, calibracoes: 0, segurancaEletrica: 1 });
+  assert.ok((contagemDoEquipamento("hsj-00249", true, mapa)?.total ?? 0) > 0);
 });

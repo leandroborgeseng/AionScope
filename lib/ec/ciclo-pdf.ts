@@ -14,14 +14,16 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
+import { ROTULO_JANELA_OS } from "@/lib/ec/ciclo-os";
 import {
   CORES_CICLO,
   montarDocumentoCiclo,
+  formatoMoedaCurto,
   pctParque,
+  type GrupoSetorCiclo,
   textoOs3Anos,
   type DocumentoCiclo,
   type FiltroCiclo,
-  type LinhaEquipamentoCiclo,
 } from "@/lib/ec/ciclo-visao";
 import type { SalaSnapshot } from "@/lib/ec/snapshot-tipos";
 
@@ -122,25 +124,25 @@ function desenharBarras(
   doc.y = y + altura;
 }
 
-function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, linhas: LinhaEquipamentoCiclo[]) {
+function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorCiclo[]) {
   doc.addPage();
   doc.x = MARGEM_X;
   doc.y = TOPO;
   doc.font("Outfit-Bold").fontSize(14).fillColor(CORES_CICLO.azul);
-  textoLinha(doc, "Equipamentos", MARGEM_X, doc.y, larguraUtil(doc));
+  textoLinha(doc, "Equipamentos por setor", MARGEM_X, doc.y, larguraUtil(doc));
   doc.y += 18;
   doc.font("Outfit").fontSize(9).fillColor(CORES_CICLO.texto2);
   textoLinha(
     doc,
-    "Mesmas colunas da lista da tela, com OS dos últimos 3 anos só nos substituíveis.",
+    `Agrupados por setor, com subtotais. OS dos últimos ${ROTULO_JANELA_OS} (limite da API de OS) só nos substituíveis; "—" = sem contagem.`,
     MARGEM_X,
     doc.y,
     larguraUtil(doc),
   );
   doc.y += 16;
 
-  const colunas = [36, 42, 168, 78, 100, 70, 78, 150];
-  const cabecalhos = ["Marco", "Ano", "Equipamento", "Tag", "Setor", "Data", "Valor", "OS 3 anos"];
+  const colunas = [36, 42, 268, 78, 70, 78, 150];
+  const cabecalhos = ["Marco", "Ano", "Equipamento", "Tag", "Data", "Valor", `OS ${ROTULO_JANELA_OS}`];
   const desenharCabeca = () => {
     garantir(doc, 28);
     const y = doc.y;
@@ -156,35 +158,77 @@ function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, linhas: LinhaEquipa
     doc.y = y + 18;
   };
 
-  desenharCabeca();
-  if (!linhas.length) {
+  if (!grupos.length) {
+    desenharCabeca();
     doc.font("Outfit").fontSize(10).fillColor(CORES_CICLO.texto2);
     textoLinha(doc, "Nenhum equipamento no recorte.", MARGEM_X, doc.y, larguraUtil(doc));
     return;
   }
 
-  for (const item of linhas) {
-    const frase = item.substituivel ? (textoOs3Anos(item.os3Anos) ?? "OS 3 anos: —") : "OS 3 anos: —";
-    if (doc.y + 28 > doc.page.height - RODAPE) {
+  const novaPaginaSe = (altura: number, comCabeca: boolean) => {
+    if (doc.y + altura > doc.page.height - RODAPE) {
       doc.addPage();
       doc.x = MARGEM_X;
       doc.y = TOPO;
-      desenharCabeca();
+      if (comCabeca) desenharCabeca();
     }
-    const y = doc.y;
-    const valores = [item.origem, item.ano, item.equipamento, item.tag, item.setor, item.data, item.valor, item.substituivel ? String(item.os3Anos?.total ?? 0) : "—"];
-    doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.texto);
-    let x = MARGEM_X;
-    valores.forEach((valor, indice) => {
-      textoLinha(doc, valor, x + 2, y, (colunas[indice] ?? 40) - 4);
-      x += colunas[indice] ?? 40;
-    });
-    doc.y = y + 12;
-    if (item.substituivel && item.os3Anos) {
-      doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.azul);
-      textoLinha(doc, frase, MARGEM_X, doc.y, larguraUtil(doc));
-      doc.y += 12;
+  };
+
+  for (const grupo of grupos) {
+    // Cabeçalho do setor nunca fica órfão no fim da página: exige espaço para ele e uma linha.
+    novaPaginaSe(16 + 18 + 28, false);
+    const yg = doc.y;
+    doc.save();
+    doc.rect(MARGEM_X, yg, larguraUtil(doc), 16).fill(CORES_CICLO.azul);
+    doc.restore();
+    doc.font("Outfit-Bold").fontSize(9).fillColor(CORES_CICLO.branco);
+    textoLinha(doc, `${grupo.setor} · ${grupo.subtotal.equipamentos} equipamento(s)`, MARGEM_X + 4, yg + 4, larguraUtil(doc) - 8);
+    doc.y = yg + 18;
+    desenharCabeca();
+
+    for (const item of grupo.linhas) {
+      novaPaginaSe(28, true);
+      const y = doc.y;
+      const osTotal = item.substituivel && item.os3Anos ? String(item.os3Anos.total) : "—";
+      const valores = [item.origem, item.ano, item.equipamento, item.tag, item.data, item.valor, osTotal];
+      doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.texto);
+      let x = MARGEM_X;
+      valores.forEach((valor, indice) => {
+        textoLinha(doc, valor, x + 2, y, (colunas[indice] ?? 40) - 4);
+        x += colunas[indice] ?? 40;
+      });
+      doc.y = y + 12;
+      const frase = item.substituivel ? textoOs3Anos(item.os3Anos) : null;
+      if (frase) {
+        doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.azul);
+        textoLinha(doc, frase, MARGEM_X, doc.y, larguraUtil(doc));
+        doc.y += 12;
+      } else if (item.substituivel) {
+        doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.alerta);
+        textoLinha(doc, `OS ${ROTULO_JANELA_OS}: histórico indisponível`, MARGEM_X, doc.y, larguraUtil(doc));
+        doc.y += 12;
+      }
     }
+
+    novaPaginaSe(30, false);
+    const sub = grupo.subtotal;
+    const ys = doc.y + 2;
+    doc.save();
+    doc.rect(MARGEM_X, ys, larguraUtil(doc), 16).fill(CORES_CICLO.trilho);
+    doc.restore();
+    doc.font("Outfit-Bold").fontSize(8).fillColor(CORES_CICLO.texto);
+    const os = sub.os;
+    const osTexto = sub.substituiveis
+      ? `OS ${ROTULO_JANELA_OS} (${sub.substituiveis} substituíveis): ${os.total} · ${os.corretivas} corretivas · ${os.preventivas} preventivas · ${os.calibracoes} calibração · ${os.segurancaEletrica} seg. elétrica${sub.semHistorico ? ` · ${sub.semHistorico} sem histórico` : ""}`
+      : "Sem substituíveis";
+    textoLinha(
+      doc,
+      `Subtotal ${grupo.setor}: ${sub.equipamentos} equip. · ${formatoMoedaCurto(sub.valor)} · ${osTexto}`,
+      MARGEM_X + 4,
+      ys + 4,
+      larguraUtil(doc) - 8,
+    );
+    doc.y = ys + 24;
   }
 }
 
@@ -350,7 +394,7 @@ export async function renderizarPdfCiclo(entrada: {
   doc.registerFont("Outfit-Bold", fonte("Outfit-Bold.ttf"));
   try {
     desenharConsolidado(doc, documento);
-    desenharTabelaEquipamentos(doc, documento.equipamentos);
+    desenharTabelaEquipamentos(doc, documento.grupos);
     carimbar(doc, documento);
     doc.end();
   } catch (erro) {

@@ -65,9 +65,9 @@ export type DadosSala = {
   tmef: TmefItem[];
   manuais?: ReturnType<typeof listarRegistrosSala>;
   erroOs?: string;
-  /** OS com periodo=Todos, só para a contagem móvel de 3 anos. Fora de `os`. */
+  /** OS com periodo=DoisAnosCorrente (24 meses móveis), só para a contagem do Ciclo. Fora de `os`. */
   osParaCiclo?: OsAnaliticoItem[];
-  /** Histórico de 3 anos indisponível: substituíveis ficam sem contagem. */
+  /** Histórico de 24 meses indisponível: substituíveis ficam sem contagem. */
   erroOsCiclo?: string;
   erroEquipamentos?: string;
   erroDisponibilidade?: string;
@@ -991,9 +991,12 @@ const cacheDados = {
  * Compartilhado entre o snapshot (contagens) e /api/sala/recorte (listas do drill),
  * para que lista e gráfico venham da mesma carga.
  */
-/** Histórico amplo só da contagem de 3 anos. A sala continua em DoisAnosAtuais. */
+/**
+ * Histórico só da contagem do Ciclo. periodo=Todos dá HTTP 500 na API (~25 s) e estoura o
+ * timeout de 15 s; DoisAnosCorrente é o maior período que responde (24 meses móveis).
+ */
 export function parametrosOsCiclo(base: DashboardFilters) {
-  return toUpstreamParams("os-analitico", base, { periodo: "Todos", qtdPorPagina: "100000" });
+  return toUpstreamParams("os-analitico", base, { periodo: "DoisAnosCorrente", qtdPorPagina: "100000" });
 }
 
 export async function carregarDadosSala(): Promise<{ dados: DadosSala; agora: Date }> {
