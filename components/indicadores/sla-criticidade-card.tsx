@@ -33,6 +33,8 @@ import {
   filterSlaCriticidadePorStatus,
   filterSlaPorFaixa,
   monthsFromSlaCriticidadeRows,
+  notaSlaCriticidade,
+  recorteSlaCriticidade,
   regraMetasCriticidade,
   slaCriticidadeDoMes,
   type FaixaCriticidadeQmentum,
@@ -88,9 +90,12 @@ export function SlaCriticidadeCard({
   const [sheetOpen, setSheetOpen] = useState(false);
   const { open, ready, openFullscreen, closeFullscreen } = useChartFullscreen();
 
+  const rangeSla = useMemo(() => recorteSlaCriticidade(range), [range]);
+  const notaRecorte = notaSlaCriticidade();
+
   const dados = useMemo(
-    () => buildSlaCriticidade(raw, range, medical.tags, medical.ids, medical.items),
-    [raw, medical.tags, medical.ids, medical.items, range],
+    () => buildSlaCriticidade(raw, rangeSla, medical.tags, medical.ids, medical.items),
+    [raw, medical.tags, medical.ids, medical.items, rangeSla],
   );
 
   const rowsVisiveis = useMemo(
@@ -99,8 +104,8 @@ export function SlaCriticidadeCard({
   );
 
   const monthsVisiveis = useMemo(
-    () => monthsFromSlaCriticidadeRows(range, rowsVisiveis),
-    [range, rowsVisiveis],
+    () => monthsFromSlaCriticidadeRows(rangeSla, rowsVisiveis),
+    [rangeSla, rowsVisiveis],
   );
 
   const chartData = useMemo(
@@ -295,7 +300,9 @@ export function SlaCriticidadeCard({
               Cadastro de equipamentos (join por Tag). Campos:{" "}
               <span className="font-mono text-xs">{SLA_CRITICIDADE_CAMPOS.join(", ")}</span>
             </OrigemCampo>
-            <OrigemCampo label="Horas úteis">{BUSINESS_HOURS_LABEL}</OrigemCampo>
+            <OrigemCampo label="Recorte e horas úteis">
+              {notaRecorte}. {BUSINESS_HOURS_LABEL}. Feriados nacionais automáticos: evolução (hoje só via EC_FERIADOS).
+            </OrigemCampo>
             <OrigemCampo label="Quantidade bruta / após filtro" valueClassName="mt-1 text-sm font-semibold tabular-nums">
               {bruta} brutas · {dados.aposCorretiva.length} corretivas médicas · {dados.noIntervalo.length} no
               intervalo
@@ -361,7 +368,7 @@ export function SlaCriticidadeCard({
         heading={
           <Heading
             title="% 1º atendimento × criticidade do equipamento"
-            description={`QMentum · DataDoAtendimento em horas úteis · ${range.label}. Metas default: ${regraMetasCriticidade()}.`}
+            description={`${notaRecorte}. QMentum · DataDoAtendimento em horas úteis · ${rangeSla.label}. Metas default: ${regraMetasCriticidade()}.`}
           />
         }
         kpis={
@@ -374,7 +381,7 @@ export function SlaCriticidadeCard({
               onClick={() =>
                 openPeriodo(
                   rowsVisiveis.filter((r) => r.noPrazo != null),
-                  `% no prazo · ${range.label}`,
+                  `% no prazo · ${rangeSla.label}`,
                   "Com DataDoAtendimento e faixa mapeada",
                   "Com prazo",
                 )
@@ -388,7 +395,7 @@ export function SlaCriticidadeCard({
               onClick={() =>
                 openPeriodo(
                   rowsVisiveis.filter((r) => r.noPrazo === true),
-                  `No prazo · ${range.label}`,
+                  `No prazo · ${rangeSla.label}`,
                   "Dentro da meta",
                   "Dentro do prazo",
                 )
@@ -402,7 +409,7 @@ export function SlaCriticidadeCard({
               onClick={() =>
                 openPeriodo(
                   rowsVisiveis.filter((r) => r.noPrazo === false),
-                  `Fora · ${range.label}`,
+                  `Fora · ${rangeSla.label}`,
                   "Acima da meta",
                   "Fora do prazo",
                 )
@@ -416,7 +423,7 @@ export function SlaCriticidadeCard({
               onClick={() =>
                 openPeriodo(
                   rowsVisiveis.filter((r) => r.status === "Sem 1º atendimento"),
-                  `Sem 1º atendimento · ${range.label}`,
+                  `Sem 1º atendimento · ${rangeSla.label}`,
                   "Fechamento não conta",
                   "Sem 1º atendimento",
                 )
@@ -426,6 +433,9 @@ export function SlaCriticidadeCard({
         }
         chart={
           <div className="space-y-3">
+            <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+              {notaRecorte}. Metas em expediente da EC; feriados nacionais automáticos ficam para uma evolução.
+            </p>
             <div className="flex flex-wrap gap-2">
               <FilterChip active={faixaFiltro === "Todas"} onClick={() => setFaixaFiltro("Todas")}>
                 Todas
@@ -440,7 +450,7 @@ export function SlaCriticidadeCard({
               })}
             </div>
             <ChartCard
-              title={`% no prazo por mês · ${range.label}`}
+              title={`% no prazo por mês · ${rangeSla.label}`}
               onExpand={openFullscreen}
               hint="Barras no prazo × fora. Clique no mês para listar."
             >
@@ -475,12 +485,12 @@ export function SlaCriticidadeCard({
 
       <ChartFullscreenDialog
         open={open}
-        title={`SLA criticidade · ${range.label}`}
+        title={`SLA criticidade · ${rangeSla.label}`}
         onClose={closeFullscreen}
         ready={ready}
       >
         <SlaPrazoBarChart
-          key={`fs-sla-crit-${range.fromISO}-${faixaFiltro}`}
+          key={`fs-sla-crit-${rangeSla.fromISO}-${faixaFiltro}`}
           data={chartData}
           xKey="name"
           className="h-full min-h-[280px]"

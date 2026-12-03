@@ -42,7 +42,7 @@ export const INDICADORES = [
   {
     href: "/indicadores/sla-criticidade",
     label: "% 1º atendimento × criticidade",
-    blurb: "SLA QMentum por faixa do parque (Crítico / Semicrítico / Não crítico) em horas úteis. Evento = DataDoAtendimento.",
+    blurb: "SLA QMentum por faixa do parque (Crítico / Semicrítico / Não crítico) em horas úteis, desde ago/2026. Evento = DataDoAtendimento.",
   },
   {
     href: "/indicadores/treinamentos-bombas",
