@@ -1166,6 +1166,49 @@
   color: var(--aion-azul);
 }
 
+.sala-ciclo-filtros {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sala-ciclo-filtros label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--texto-2);
+}
+
+.sala-ciclo-filtros select {
+  min-width: 140px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 12px;
+}
+
+.sala-ciclo-exportar-aviso {
+  font-size: 13px;
+  color: var(--texto-2);
+}
+
+.sala-ciclo-os3 {
+  display: block;
+  white-space: normal;
+  color: var(--aion-azul);
+  font-size: 12px;
+}
+
 .sala-ciclo-btn-relatorio {
   display: inline-flex;
   align-items: center;

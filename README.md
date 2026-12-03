@@ -67,6 +67,8 @@ Compras por e-mail (Outlook AION): configure o app no Entra (`docs/sala/m365-set
 No Coolify: volume persistente em `/data` + `DATABASE_PATH=/data/aionscope.sqlite`.
 
 Quiosque típico: Chromium em kiosk apontando para `https://…/sala`, com `PBI_*` e `PBI_DEFAULT_EMPRESA_IDS=2` no ambiente.
+
+O botão **Exportar PDF** em `/sala/ciclo-de-vida` gera o relatório no servidor (mesma sessão da tela). O arquivo usa AES-256, abre sem senha e permite impressão; copiar, extrair, modificar e anotar ficam desligados. A marca d'água leva o usuário da sessão e a data/hora em `America/Sao_Paulo`. `PDF_TITULAR`, se preenchida, acrescenta uma linha de identificação do titular na marca d'água e no rodapé. Vazia ou ausente, essa linha não sai. O valor não entra no git nem em log.
 ## Endpoints pendentes
 
 Três rotas existem no código e tentam a API de verdade. Enquanto o upstream responder 401/404, a UI mostra o banner *Aguardando liberação do suporte GlobalThings*:
