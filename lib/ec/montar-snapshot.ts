@@ -20,6 +20,7 @@ import { montarOsDetalhe } from "./os-detalhe";
 import { comparativoProgramadas, recortesEnvelhecimento, recortesFluxo } from "./sala-recortes";
 import { situacaoPrimeiroAtendimento, type SituacaoOs } from "./situacao";
 import type { LinhaDrillEquip, LinhaFila, SalaSnapshot, TelaSala } from "./snapshot-tipos";
+import { contagemDoEquipamento, contarOsPorTag, equipamentoSubstituivel } from "./ciclo-os";
 import { classeDemanda, classeManutencao, parseMoeda, semAcento, texto, type ClasseManutencao } from "./texto";
 
 const FILA_LIMITE = 8;
@@ -64,6 +65,10 @@ export type DadosSala = {
   tmef: TmefItem[];
   manuais?: ReturnType<typeof listarRegistrosSala>;
   erroOs?: string;
+  /** OS com periodo=DoisAnosCorrente (24 meses móveis), só para a contagem do Ciclo. Fora de `os`. */
+  osParaCiclo?: OsAnaliticoItem[];
+  /** Histórico de 24 meses indisponível: substituíveis ficam sem contagem. */
+  erroOsCiclo?: string;
   erroEquipamentos?: string;
   erroDisponibilidade?: string;
   erroCronograma?: string;
@@ -461,6 +466,7 @@ export function montarSnapshotDeDados(
     itens: [],
   }));
   const limite10Anos = new Date(anoAtual + 10, 11, 31, 23, 59, 59, 999);
+  const mapaOsCiclo = dados.erroOsCiclo ? null : contarOsPorTag(dados.osParaCiclo ?? dados.os, agora);
 
   for (const item of ativos) {
     const aquisicao = parsePbiDate(item.DataDeAquisicao) || parsePbiDate(item["DataDeInstalação"]);
@@ -469,6 +475,8 @@ export function montarSnapshotDeDados(
     const substituicao = parseMoeda(item.ValorDeSubstituicao);
     const aquisicaoValor = parseMoeda(item.ValorDeAquisicao);
     const valor = substituicao && substituicao > 0 ? substituicao : aquisicaoValor && aquisicaoValor > 0 ? aquisicaoValor : 0;
+    const substituivel = equipamentoSubstituivel(item.ValorDeSubstituicao);
+    const os3Anos = contagemDoEquipamento(texto(item.Tag), substituivel, mapaOsCiclo);
     valorParque += valor;
     const idadeAnos = aquisicao ? (agora.getTime() - aquisicao.getTime()) / (365.25 * 24 * 3600 * 1000) : null;
     const alem = Boolean(fim && agora.getTime() >= fim.getTime());
@@ -486,6 +494,8 @@ export function montarSnapshotDeDados(
           setor: texto(item.Setor) || "—",
           data: format(fim, "dd/MM/yyyy"),
           valorSubstituicao: valor > 0 ? formatoMoeda(valor) : "—",
+          substituivel,
+          os3Anos,
         });
       }
     }
@@ -501,6 +511,8 @@ export function montarSnapshotDeDados(
           setor: texto(item.Setor) || "—",
           data: format(fimServico, "dd/MM/yyyy"),
           valorSubstituicao: valor > 0 ? formatoMoeda(valor) : "—",
+          substituivel,
+          os3Anos,
         });
       }
     }
@@ -539,6 +551,9 @@ export function montarSnapshotDeDados(
         pontos: criterios.length,
         criterios: criterios.join(" · "),
         valorSubstituicao: valor > 0 ? formatoMoeda(valor) : "—",
+        setor: texto(item.Setor) || "—",
+        substituivel,
+        os3Anos,
       });
     }
   }
@@ -976,13 +991,21 @@ const cacheDados = {
  * Compartilhado entre o snapshot (contagens) e /api/sala/recorte (listas do drill),
  * para que lista e gráfico venham da mesma carga.
  */
+/**
+ * Histórico só da contagem do Ciclo. periodo=Todos dá HTTP 500 na API (~25 s) e estoura o
+ * timeout de 15 s; DoisAnosCorrente é o maior período que responde (24 meses móveis).
+ */
+export function parametrosOsCiclo(base: DashboardFilters) {
+  return toUpstreamParams("os-analitico", base, { periodo: "DoisAnosCorrente", qtdPorPagina: "100000" });
+}
+
 export async function carregarDadosSala(): Promise<{ dados: DadosSala; agora: Date }> {
   // Mesmo `agora` da carga: faixas de idade e "hoje" iguais às do snapshot que usou estes dados.
   if (cacheDados.valor && cacheDados.expira > Date.now()) return cacheDados.valor;
   const agora = nowInSaoPaulo();
   const base = filtros(agora);
   const inicioMes = format(new Date(agora.getFullYear(), agora.getMonth(), 1), "yyyy-MM-dd");
-  const [os, equipamentos, disponibilidade, cronograma, tmef, manuais] = await Promise.all([
+  const [os, equipamentos, disponibilidade, cronograma, tmef, osCiclo, manuais] = await Promise.all([
     fetchPbi<OsAnaliticoItem[]>(
       "os-analitico",
       toUpstreamParams("os-analitico", base, { periodo: "DoisAnosAtuais", qtdPorPagina: "100000" }),
@@ -997,6 +1020,7 @@ export async function carregarDadosSala(): Promise<{ dados: DadosSala; agora: Da
     ),
     fetchPbi<CronogramaItem[]>("cronograma", toUpstreamParams("cronograma", base)),
     fetchPbi<TmefItem[]>("tmef", toUpstreamParams("tmef", base)),
+    fetchPbi<OsAnaliticoItem[]>("os-analitico", parametrosOsCiclo(base)),
     Promise.resolve(listarRegistrosSala()),
   ]);
 
@@ -1008,6 +1032,8 @@ export async function carregarDadosSala(): Promise<{ dados: DadosSala; agora: Da
     tmef: tmef.ok && Array.isArray(tmef.data) ? tmef.data : [],
     manuais,
     erroOs: os.ok ? undefined : os.message,
+    osParaCiclo: osCiclo.ok && Array.isArray(osCiclo.data) ? osCiclo.data : undefined,
+    erroOsCiclo: osCiclo.ok ? undefined : osCiclo.message,
     erroEquipamentos: equipamentos.ok ? undefined : equipamentos.message,
     erroDisponibilidade: disponibilidade.ok ? undefined : disponibilidade.message,
     erroCronograma: cronograma.ok ? undefined : cronograma.message,

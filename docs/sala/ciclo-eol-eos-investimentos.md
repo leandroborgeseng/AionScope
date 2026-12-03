@@ -9,6 +9,14 @@
 - **FIM DE SERVIÇO PRÓXIMO:** lista secundária baseada em **EndOfService** (vencido ou no horizonte), não EndOfLife. Payload legado: `fimDeVida` / `quantidadeFimDeVida`.
 - Snapshot: `ciclo.previsaoEol` e `ciclo.previsaoEos` (quantidade, `investimento` = soma ValorDeSubstituicao, `itens[]` para drill).
 - Botão **Relatório de investimentos** abre nova aba.
+- Botão **Exportar PDF** (filtros de setor e ano; o ano clicado na barra entra pré-selecionado). O PDF repete os indicadores da tela e, nas páginas seguintes, a lista de equipamentos. Substituíveis (`ValorDeSubstituicao` > 0) mostram as OS geradas nos últimos 24 meses (a API de OS não entrega 3 anos: `periodo=Todos` devolve HTTP 500; o maior período que responde é `DoisAnosCorrente`). O detalhe sai agrupado por setor, com subtotais.
+
+## PDF
+
+- Rota `GET /api/sala/ciclo-de-vida/pdf` (mesma sessão do painel que abre a tela).
+- Logotipo `public/aion-logo.png`, cores de `docs/design/sala/tokens.css`, fonte Outfit.
+- Criptografia AES-256, sem senha de abertura, impressão permitida. Senha de proprietário aleatória por arquivo: não é logada, devolvida nem gravada.
+- `PDF_TITULAR` (opcional, ver `.env.example`): linha do titular na marca d'água e no rodapé. Ausente ou vazia, o PDF segue sem essa linha.
 
 ## Relatório (`/sala/ciclo-de-vida/investimentos`)
 

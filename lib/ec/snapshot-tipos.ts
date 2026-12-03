@@ -1,3 +1,4 @@
+import type { ContagemOs3Anos } from "./ciclo-os";
 import type { OsDetalheSnapshot } from "./os-detalhe";
 
 export type { OsDetalheSnapshot };
@@ -41,6 +42,10 @@ export type CicloPrevisaoAno = {
     /** Data formatada dd/MM/yyyy (EOL ou EOS conforme o bucket). */
     data: string;
     valorSubstituicao: string;
+    /** ValorDeSubstituicao > 0. Sem o campo, a tela trata como desconhecido. */
+    substituivel?: boolean;
+    /** null quando não é substituível ou o histórico de OS não veio. */
+    os3Anos?: ContagemOs3Anos | null;
   }>;
 };
 
@@ -234,6 +239,9 @@ export type SalaSnapshot = {
       pontos: number;
       criterios: string;
       valorSubstituicao: string;
+      setor?: string;
+      substituivel?: boolean;
+      os3Anos?: ContagemOs3Anos | null;
     }>;
     valorSubstituicaoFimDeVida: string;
     quantidadeFimDeVida: number;
