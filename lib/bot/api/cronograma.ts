@@ -5,8 +5,9 @@
  */
 import { texto } from "@/lib/ec/texto";
 import { datasPorTipo, datasPublicas, chaveTag } from "@/lib/pbi/cronograma-datas";
+import { recortarParaSetor } from "./recorte-setor";
 import type { CronogramaItem, EquipamentoItem } from "@/lib/pbi/types";
-import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
+import { contextoBot, papelAssistencial, papelGestao, veCronogramaCompleto } from "./acesso";
 import { listarApelidos } from "./apelidos";
 import { normalizarChave } from "./chave";
 import { lerLista } from "./copia";
@@ -58,6 +59,7 @@ function listar(
   parque: EquipamentoItem[],
   planos: CronogramaItem[],
   agora: Date,
+  restringirSetor: boolean,
 ) {
   const mapa = new Map<string, Acum>();
   const tagChave = chaveTag(tagFiltro);
@@ -91,7 +93,8 @@ function listar(
 
   const equipamentos = [...mapa.values()]
     .map((linha) => {
-      const datas = datasPorTipo(linha.planos, agora);
+      const datas = recortarParaSetor(datasPorTipo(linha.planos, agora), linha.planos.length > 0, restringirSetor);
+      if (!datas) return null;
       return {
         tag: linha.tag,
         equipamento: linha.equipamento,
@@ -101,6 +104,7 @@ function listar(
         calibracao: datasPublicas(datas.calibracao),
       };
     })
+    .filter((linha) => linha != null)
     .sort(
       (a, b) =>
         a.setor.localeCompare(b.setor, "pt-BR") ||
@@ -173,7 +177,14 @@ export function consultarCronograma(request: Request, usuarioId: string, agora =
     aceita = (item) => casaRegistroComVinculo(item, ctx.vinculos);
   }
 
-  const equipamentos = listar(aceita, tag, parqueOk ? (parqueOk.itens as EquipamentoItem[]) : [], cronograma.itens as CronogramaItem[], agora);
+  const equipamentos = listar(
+    aceita,
+    tag,
+    parqueOk ? (parqueOk.itens as EquipamentoItem[]) : [],
+    cronograma.itens as CronogramaItem[],
+    agora,
+    !veCronogramaCompleto(ctx.papel),
+  );
   if (tag && equipamentos.length === 0) return naoEncontrei();
   const fatia = equipamentos.slice(0, LIMITE_EQUIPAMENTOS);
   return json(200, {

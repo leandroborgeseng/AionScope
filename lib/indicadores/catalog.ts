@@ -42,7 +42,7 @@ export const INDICADORES = [
   {
     href: "/indicadores/sla-criticidade",
     label: "% 1º atendimento × criticidade",
-    blurb: "SLA QMentum por faixa do parque (Crítico / Semicrítico / Não crítico) em horas úteis. Evento = DataDoAtendimento.",
+    blurb: "SLA QMentum por faixa do parque (Crítico / Semicrítico / Não crítico) em horas úteis, desde ago/2026. Evento = DataDoAtendimento.",
   },
   {
     href: "/indicadores/treinamentos-bombas",
@@ -74,6 +74,11 @@ export const CADASTROS = [
     href: "/admin/bot-usuarios",
     label: "Bot · usuários",
     blurb: "Aprovar vínculos do assistente. Telefone mascarado e auditoria sem corpo.",
+  },
+  {
+    href: "/admin/bot-conversas",
+    label: "Bot · conversas",
+    blurb: "Histórico das perguntas do assistente. Telefone mascarado e cada leitura auditada.",
   },
 ] as const;
 

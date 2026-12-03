@@ -29,6 +29,11 @@ function usuarioConfigurado() {
   return (process.env[PAINEL_USUARIO_ENV] ?? "").trim();
 }
 
+/** Login da sessão do painel. Não devolve a senha. */
+export function usuarioPainel() {
+  return usuarioConfigurado();
+}
+
 function senhaConfigurada() {
   return (process.env[PAINEL_SENHA_ENV] ?? "").trim();
 }

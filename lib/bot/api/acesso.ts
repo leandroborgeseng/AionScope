@@ -40,3 +40,8 @@ export function papelAssistencial(papel: string) {
 export function papelGestao(papel: string) {
   return CHAVES_GESTAO.has(normalizarChave(papel));
 }
+
+/** Vencido e fora do cronograma. Só Manutenção. Diretoria/Gestão fica no recorte do setor. */
+export function veCronogramaCompleto(papel: string) {
+  return normalizarChave(papel) === normalizarChave("Manutenção");
+}

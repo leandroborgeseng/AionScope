@@ -36,6 +36,12 @@ export async function runSchedulerTick(agora = new Date()): Promise<string[]> {
   const refreshed: string[] = [];
   try {
     try {
+      const { limparConversasSeDiaNovo } = await import("@/lib/bot/conversa/retencao");
+      limparConversasSeDiaNovo();
+    } catch {
+      console.error("[bot-conversa] limpeza falhou");
+    }
+    try {
       const { dispararRelatorioVencidos } = await import("@/lib/relatorio/vencidos-envio");
       await dispararRelatorioVencidos(agora);
     } catch (err) {
