@@ -2,7 +2,7 @@
  * Visão do Ciclo de vida compartilhada pela tela e pelo PDF.
  * Os números saem dos buckets do snapshot (mesma carga da TV).
  */
-import type { ContagemOs3Anos } from "@/lib/ec/ciclo-os";
+import { ROTULO_JANELA_OS, type ContagemOs3Anos } from "@/lib/ec/ciclo-os";
 import { parseMoeda, semAcento } from "@/lib/ec/texto";
 import type { CicloPrevisaoAno, SalaSnapshot } from "@/lib/ec/snapshot-tipos";
 
@@ -37,6 +37,21 @@ export type LinhaEquipamentoCiclo = {
   os3Anos: ContagemOs3Anos | null;
 };
 
+export type GrupoSetorCiclo = {
+  setor: string;
+  linhas: LinhaEquipamentoCiclo[];
+  subtotal: {
+    equipamentos: number;
+    substituiveis: number;
+    /** Soma dos valores de substituição das linhas. */
+    valor: number;
+    /** Soma das OS dos substituíveis com histórico. */
+    os: ContagemOs3Anos;
+    /** Substituíveis sem histórico de OS (API indisponível). */
+    semHistorico: number;
+  };
+};
+
 export type DocumentoCiclo = {
   titulo: "Ciclo de vida";
   setorRotulo: string;
@@ -60,6 +75,8 @@ export type DocumentoCiclo = {
   histograma: SalaSnapshot["ciclo"]["histograma"];
   valorParqueNumero: number;
   equipamentos: LinhaEquipamentoCiclo[];
+  /** Mesmos equipamentos, agrupados por setor (A–Z) com subtotais. */
+  grupos: GrupoSetorCiclo[];
 };
 
 export function formatoMoedaCurto(valor: number) {
@@ -140,7 +157,7 @@ export function opcoesFiltroCiclo(ciclo: SalaSnapshot["ciclo"]) {
 
 export function textoOs3Anos(contagem: ContagemOs3Anos | null | undefined) {
   if (!contagem) return null;
-  return `OS 3 anos: ${contagem.total} · ${contagem.corretivas} corretivas · ${contagem.preventivas} preventivas · ${contagem.calibracoes} calibração · ${contagem.segurancaEletrica} seg. elétrica`;
+  return `OS ${ROTULO_JANELA_OS}: ${contagem.total} · ${contagem.corretivas} corretivas · ${contagem.preventivas} preventivas · ${contagem.calibracoes} calibração · ${contagem.segurancaEletrica} seg. elétrica`;
 }
 
 function bucketFiltrado(bucket: CicloPrevisaoAno, filtro: FiltroCiclo, aplicarAno: boolean): CicloPrevisaoAno {
@@ -227,6 +244,7 @@ export function montarDocumentoCiclo(entrada: {
   }
   equipamentos.sort(
     (a, b) =>
+      a.setor.localeCompare(b.setor, "pt-BR") ||
       a.ano.localeCompare(b.ano) ||
       a.origem.localeCompare(b.origem) ||
       a.equipamento.localeCompare(b.equipamento, "pt-BR") ||
@@ -255,5 +273,47 @@ export function montarDocumentoCiclo(entrada: {
     histograma: entrada.ciclo.histograma,
     valorParqueNumero: entrada.ciclo.valorSubstituicaoParqueNumero,
     equipamentos,
+    grupos: agruparPorSetor(equipamentos),
   };
+}
+
+export function agruparPorSetor(linhas: readonly LinhaEquipamentoCiclo[]): GrupoSetorCiclo[] {
+  const mapa = new Map<string, GrupoSetorCiclo>();
+  for (const linha of linhas) {
+    const nome = linha.setor && linha.setor !== "—" ? linha.setor : "Sem setor";
+    const chave = semAcento(nome);
+    let grupo = mapa.get(chave);
+    if (!grupo) {
+      grupo = {
+        setor: nome,
+        linhas: [],
+        subtotal: {
+          equipamentos: 0,
+          substituiveis: 0,
+          valor: 0,
+          os: { total: 0, corretivas: 0, preventivas: 0, calibracoes: 0, segurancaEletrica: 0 },
+          semHistorico: 0,
+        },
+      };
+      mapa.set(chave, grupo);
+    }
+    grupo.linhas.push(linha);
+    const sub = grupo.subtotal;
+    sub.equipamentos += 1;
+    sub.valor += parseMoeda(linha.valor) ?? 0;
+    if (linha.substituivel) {
+      sub.substituiveis += 1;
+      if (linha.os3Anos) {
+        sub.os.total += linha.os3Anos.total;
+        sub.os.corretivas += linha.os3Anos.corretivas;
+        sub.os.preventivas += linha.os3Anos.preventivas;
+        sub.os.calibracoes += linha.os3Anos.calibracoes;
+        sub.os.segurancaEletrica += linha.os3Anos.segurancaEletrica;
+      } else sub.semHistorico += 1;
+    }
+  }
+  const grupos = [...mapa.values()];
+  const semSetor = (g: GrupoSetorCiclo) => (g.setor === "Sem setor" ? 1 : 0);
+  grupos.sort((a, b) => semSetor(a) - semSetor(b) || a.setor.localeCompare(b.setor, "pt-BR"));
+  return grupos;
 }

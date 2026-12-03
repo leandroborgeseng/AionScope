@@ -192,7 +192,7 @@ test("PDF traz título, filtros, data, linhas e fica cifrado só com impressão"
   assert.match(tudo, new RegExp(`Ano: ${anoA}`));
   assert.ok(tudo.includes(norm(geradoEm)));
   assert.match(tudo, /EQUIPAMENTO ZZTESTE 1/);
-  assert.match(tudo, /OS 3 anos: 9 · 9 corretivas/);
+  assert.match(tudo, /OS 24 meses: 9 · 9 corretivas/);
   assert.doesNotMatch(tudo, /AUTOCLAVE ZZTESTE/);
   folhas.forEach((folha, indice) => {
     assert.match(folha.rodape, new RegExp(`Página ${indice + 1} de ${folhas.length}`));
@@ -294,4 +294,38 @@ test("a rota exige sessão e devolve application/pdf sem registrar o titular", a
   assert.ok(tudo.includes("000.000.000-00"));
   assert.equal(registros.join("\n").includes("000.000.000-00"), false);
   assert.equal(chamadas, 1);
+});
+
+test("equipamentos saem agrupados por setor com subtotais e contagem de OS > 0", async () => {
+  const { snap } = snapshotZz();
+  const pdf = await renderizarPdfCiclo({ snapshot: snap, filtro: filtro(), agora: AGORA, usuario: USUARIO, titular: null });
+  const documento = montarDocumentoCiclo({ ciclo: snap.ciclo, filtro: filtro(), agora: AGORA, usuario: USUARIO, titular: null });
+  assert.deepEqual(documento.grupos.map((g) => g.setor), ["CME", "UTI"]);
+  const cme = documento.grupos[0];
+  const uti = documento.grupos[1];
+  assert.ok(cme && uti);
+  assert.equal(cme.subtotal.equipamentos, 2);
+  assert.equal(cme.subtotal.os.total, 10); // 1 (ZZ-2) + 9 (ZZ-3)
+  assert.equal(uti.subtotal.equipamentos, 2);
+  assert.equal(uti.subtotal.substituiveis, 1);
+  assert.equal(uti.subtotal.os.total, 9);
+  const tudo = (await paginas(await abrir(pdf))).map((f) => f.texto).join(" ");
+  assert.match(tudo, /Equipamentos por setor/);
+  assert.ok(tudo.indexOf("CME · 2 equipamento(s)") < tudo.indexOf("UTI · 2 equipamento(s)"));
+  assert.ok(tudo.indexOf("AUTOCLAVE ZZTESTE") < tudo.indexOf("UTI · 2 equipamento(s)"));
+  assert.ok(tudo.indexOf("EQUIPAMENTO ZZTESTE 1") > tudo.indexOf("UTI · 2 equipamento(s)"));
+  assert.match(tudo, /Subtotal CME: 2 equip\..*OS 24 meses \(2 substituíveis\): 10/);
+  assert.match(tudo, /Subtotal UTI: 2 equip\..*OS 24 meses \(1 substituíveis\): 9/);
+});
+
+test("sem histórico de OS o PDF não inventa zero", async () => {
+  const { snap } = snapshotZz();
+  for (const bucket of snap.ciclo.previsaoEol) for (const it of bucket.itens) if (it.substituivel) it.os3Anos = null;
+  for (const bucket of snap.ciclo.previsaoEos) for (const it of bucket.itens) if (it.substituivel) it.os3Anos = null;
+  const documento = montarDocumentoCiclo({ ciclo: snap.ciclo, filtro: filtro(), agora: AGORA, usuario: USUARIO, titular: null });
+  assert.ok(documento.grupos.every((g) => g.subtotal.os.total === 0 && g.subtotal.semHistorico === g.subtotal.substituiveis));
+  const pdf = await renderizarPdfCiclo({ snapshot: snap, filtro: filtro(), agora: AGORA, usuario: USUARIO, titular: null });
+  const tudo = (await paginas(await abrir(pdf))).map((f) => f.texto).join(" ");
+  assert.match(tudo, /histórico indisponível/);
+  assert.match(tudo, /sem histórico/);
 });

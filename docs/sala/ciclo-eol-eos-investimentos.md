@@ -9,7 +9,7 @@
 - **FIM DE SERVIÇO PRÓXIMO:** lista secundária baseada em **EndOfService** (vencido ou no horizonte), não EndOfLife. Payload legado: `fimDeVida` / `quantidadeFimDeVida`.
 - Snapshot: `ciclo.previsaoEol` e `ciclo.previsaoEos` (quantidade, `investimento` = soma ValorDeSubstituicao, `itens[]` para drill).
 - Botão **Relatório de investimentos** abre nova aba.
-- Botão **Exportar PDF** (filtros de setor e ano; o ano clicado na barra entra pré-selecionado). O PDF repete os indicadores da tela e, nas páginas seguintes, a lista de equipamentos. Substituíveis (`ValorDeSubstituicao` > 0) mostram as OS geradas nos últimos 3 anos (corretiva / preventiva / calibração / segurança elétrica).
+- Botão **Exportar PDF** (filtros de setor e ano; o ano clicado na barra entra pré-selecionado). O PDF repete os indicadores da tela e, nas páginas seguintes, a lista de equipamentos. Substituíveis (`ValorDeSubstituicao` > 0) mostram as OS geradas nos últimos 24 meses (a API de OS não entrega 3 anos: `periodo=Todos` devolve HTTP 500; o maior período que responde é `DoisAnosCorrente`). O detalhe sai agrupado por setor, com subtotais.
 
 ## PDF
 
