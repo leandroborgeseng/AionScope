@@ -61,9 +61,27 @@ export function msgMaximo(maximo: number) {
   return `Máximo de ${maximo} caracteres.`;
 }
 
+export const MSG_BOT_FORA_ESCOPO =
+  "Posso ajudar só com informações dos equipamentos do seu setor: ordens de serviço, preventivas, calibração e segurança elétrica. Pode reformular a pergunta sobre um desses assuntos?";
+export const MSG_BOT_LIMITE =
+  "Você chegou ao limite de perguntas por agora (10 por hora e 30 por dia). Tente de novo mais tarde. Se for urgente, fale com a Engenharia Clínica.";
+export const MSG_BOT_NAO_CADASTRADO =
+  "Este número não está cadastrado para consultas. Para pedir acesso, fale com a Engenharia Clínica.";
+export const MSG_BOT_DESATIVADO =
+  "O atendimento automático está indisponível no momento. Se for urgente, fale com a Engenharia Clínica.";
+export const MSG_BOT_SETOR_FORA = "Esse setor não está no seu cadastro.";
+export const MSG_BOT_MENU =
+  "Posso ajudar com informações dos equipamentos do seu setor: ordens de serviço, preventivas, calibração e segurança elétrica. Pode perguntar, por exemplo, o status da OS 12345.";
+export const MSG_BOT_SEM_RESPOSTA = "sem resposta";
+
+/** Aviso do convite: o que o canal responde, o limite e a guarda de 1 ano. */
+export const TEXTO_CONVITE_HISTORICO =
+  "Este canal responde perguntas sobre os equipamentos do seu setor (ordens de serviço, preventivas, calibração e segurança elétrica). Cada pessoa pode fazer até 10 perguntas por hora e 30 por dia. As perguntas e respostas ficam registradas por 1 ano, para controle e melhoria do serviço, e só os administradores têm acesso.";
+
 export const AVISO_PRIVACIDADE = [
   "A Engenharia Clínica da Aion Engenharia (AionScope) usa estes dados só para liberar e controlar seu acesso ao assistente de consultas de ordens de serviço e equipamentos.",
   "O telefone identifica você no WhatsApp. O e-mail serve para contato sobre o seu acesso. A função e os setores servem para o assistente mostrar só o que é da sua área.",
   "Enviar o cadastro não libera o acesso: a Aion Engenharia confere e aprova cada pessoa. Você pode recusar ou pedir a exclusão dos seus dados a qualquer momento, sem prejuízo: é só mandar uma mensagem para a Aion Engenharia no WhatsApp.",
   "Não pedimos senha, CPF nem dado de paciente.",
+  TEXTO_CONVITE_HISTORICO,
 ] as const;

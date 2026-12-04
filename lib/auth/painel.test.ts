@@ -135,6 +135,8 @@ test("allowlist literal: rotas exatas e arquivos públicos", () => {
   assert.equal(existsSync("app/favicon.ico"), true);
   assert.deepEqual(rotasSob("app/api/bot"), [
     "/api/bot/v1/calibracao",
+    "/api/bot/v1/conversa/[registroId]/resposta",
+    "/api/bot/v1/conversa/triagem",
     "/api/bot/v1/cronograma",
     "/api/bot/v1/equipamentos/[tag]",
     "/api/bot/v1/health",
@@ -147,10 +149,16 @@ test("allowlist literal: rotas exatas e arquivos públicos", () => {
   ]);
   for (const rota of rotasSob("app/api/bot")) {
     const fonte = readFileSync(`app${rota}/route.ts`, "utf8");
-    assert.match(fonte, /export (async )?function GET/);
-    assert.match(fonte, /metodosFechados/);
+    const conversa = rota.startsWith("/api/bot/v1/conversa/");
+    if (conversa) {
+      assert.match(fonte, /export async function POST/, rota);
+      assert.equal(/export async function (GET|PUT|PATCH|DELETE)/.test(fonte), false, rota);
+    } else {
+      assert.match(fonte, /export (async )?function GET/, rota);
+      assert.match(fonte, /metodosFechados/, rota);
+      assert.equal(/export async function (POST|PUT|PATCH|DELETE)/.test(fonte), false, rota);
+    }
     assert.equal(fonte.includes("INSERT"), false, rota);
-    assert.equal(/export async function (POST|PUT|PATCH|DELETE)/.test(fonte), false, rota);
   }
 });
 

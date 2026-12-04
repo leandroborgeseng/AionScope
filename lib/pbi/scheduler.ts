@@ -34,6 +34,12 @@ export async function runSchedulerTick(): Promise<string[]> {
   running = true;
   const refreshed: string[] = [];
   try {
+    try {
+      const { limparConversasSeDiaNovo } = await import("@/lib/bot/conversa/retencao");
+      limparConversasSeDiaNovo();
+    } catch {
+      console.error("[bot-conversa] limpeza falhou");
+    }
     const scheduled = new Set<string>(SCHEDULED_RESOURCES);
     const alvos = new Map<string, { resource: PbiResource; qs: string }>();
     for (const { resource, params } of defaultScheduledQueries()) {

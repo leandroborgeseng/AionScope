@@ -80,9 +80,9 @@ export function rotuloOnzeDigitos(d: string): "[telefone]" | "[cpf]" {
   return "[cpf]";
 }
 
-function mascarar(texto: string) {
+/** Telefone e CPF da máscara da solicitação. O e-mail fica de fora: cada chamador escolhe o rótulo. */
+export function mascararTelefoneCpf(texto: string) {
   return texto
-    .replace(EMAIL, "[e-mail]")
     .replace(TEL_PAIS, "[telefone]")
     .replace(TEL_PAREN, "[telefone]")
     .replace(TEL_DDD, "[telefone]")
@@ -91,6 +91,10 @@ function mascarar(texto: string) {
     .replace(CPF_SEPARADO, "[cpf]")
     .replace(ONZE, (m) => rotuloOnzeDigitos(m))
     .replace(DEZ, (m) => rotuloDezDigitos(m));
+}
+
+function mascarar(texto: string) {
+  return mascararTelefoneCpf(texto.replace(EMAIL, "[e-mail]"));
 }
 
 function cortar(texto: string) {

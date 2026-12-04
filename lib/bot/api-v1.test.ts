@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, afterEach, before, beforeEach, test } from "node:test";
 import { closeDbForTests, getDb } from "@/lib/db/client";
 import { nowInSaoPaulo } from "@/lib/pbi/dates";
 import { AJUDA_CALIBRACAO_ENV } from "@/lib/bot/api/calibracao";
@@ -12,6 +12,7 @@ import { contagemRecusaAuth, resetRecusaAuth } from "@/lib/bot/api/recusa";
 import { BOT_TOKEN_ENV } from "@/lib/bot/api/token";
 import { permissoesPorPapel } from "@/lib/bot/permissoes";
 import { aplicarAcao, criarUsuario } from "@/lib/bot/usuarios";
+import { definirAgoraDaApi } from "@/lib/bot/api/relogio";
 import * as health from "../../app/api/bot/v1/health/route";
 import * as freshness from "../../app/api/bot/v1/meta/freshness/route";
 import * as osLista from "../../app/api/bot/v1/os/route";
@@ -42,6 +43,10 @@ after(() => {
   process.env = envAntes;
   globalThis.fetch = fetchAntes;
   rmSync(dir, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  definirAgoraDaApi(null);
 });
 
 beforeEach(() => {
@@ -641,6 +646,7 @@ test("A12 A13 A20 A21 A24 A26 A29 telefone, identidade e nenhuma escrita de cada
 });
 
 test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () => {
+  definirAgoraDaApi(new Date("2026-11-15T15:00:00.000Z"));
   const id = pessoa();
   const linhas = [
     plano(),
@@ -653,6 +659,10 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   ];
   for (const nome of ["A", "B", "C", "D", "E"]) linhas.push(plano({ Setor: `Navio Zz ${nome}`, Tag: `ZZN${nome}` }));
   for (let n = 1; n <= 6; n++) linhas.push(plano({ Setor: `Sala Zz ${n}`, Tag: `ZZS${n}` }));
+  for (const linha of linhas) {
+    if (linha.ProximaRealizacao === "15/03/2026") linha.ProximaRealizacao = "15/03/2027";
+    if (linha.ProximaRealizacao === "15/04/2026") linha.ProximaRealizacao = "15/04/2027";
+  }
   gravar("cronograma", linhas);
   let chamadas = 0;
   globalThis.fetch = (async () => {
@@ -660,7 +670,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
     throw new Error("effort");
   }) as typeof fetch;
 
-  const planoUti = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026"));
+  const planoUti = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027"));
   assert.equal(planoUti.status, 200);
   const uti = (await planoUti.json()) as {
     status: string;
@@ -672,7 +682,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   };
   assert.equal(uti.status, "ok");
   assert.equal(uti.setor, "UTI ZZTESTE");
-  assert.deepEqual(uti.meses, [{ mes: "2026-03", equipamentos: 2 }]);
+  assert.deepEqual(uti.meses, [{ mes: "2027-03", equipamentos: 2 }]);
   assert.ok(uti.fetchedAt);
   assert.equal(typeof uti.idadeSegundos, "number");
   assert.equal(uti.comoConsultarNoEffort, null);
@@ -684,34 +694,34 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   );
   assert.equal(listaUti.equipamentos[0]?.equipamento, "Bomba ZZEQUIP");
   assert.equal(listaUti.equipamentos[0]?.ultima, null);
-  assert.equal(listaUti.equipamentos[0]?.proxima, "15/03/2026");
+  assert.equal(listaUti.equipamentos[0]?.proxima, "15/03/2027");
   assert.equal(chaves(uti).has("patrimonio"), false);
   assert.equal(chaves(uti).has("modelo"), false);
   assert.equal(textoUti.includes("ZZMOD"), false);
   assert.equal(textoUti.includes("PAT-ZZ"), false);
   semVazamento(textoUti);
 
-  const outroAno = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027"))).json()) as {
+  const outroAno = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2028"))).json()) as {
     status: string;
     meses: unknown[];
   };
   assert.equal(outroAno.status, "ok");
   assert.deepEqual(outroAno.meses, []);
 
-  const vazio = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=vazio%20zzteste&ano=2026"));
+  const vazio = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=vazio%20zzteste&ano=2027"));
   assert.equal(vazio.status, 200);
   const jsonVazio = (await vazio.json()) as { status: string; meses: unknown[] };
   assert.equal(jsonVazio.status, "ok");
   assert.deepEqual(jsonVazio.meses, []);
 
-  const acento = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=unidade%20zz%20a&ano=2026"))).json()) as {
+  const acento = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=unidade%20zz%20a&ano=2027"))).json()) as {
     status: string;
     setor: string;
   };
   assert.equal(acento.status, "ok");
   assert.equal(acento.setor, "UNIDADE ZZ Á");
 
-  const varios = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco%20zz&ano=2026"));
+  const varios = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco%20zz&ano=2027"));
   assert.equal(varios.status, 200);
   const jsonVarios = (await varios.json()) as { status: string; candidatos: Array<{ setor: string }> };
   assert.equal(jsonVarios.status, "ambiguo");
@@ -719,7 +729,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
     jsonVarios.candidatos.map((item) => item.setor),
     ["BLOCO ZZ A", "BLOCO ZZ B"],
   );
-  const exatoBloco = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco%20zz%20a&ano=2026"))).json()) as {
+  const exatoBloco = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco%20zz%20a&ano=2027"))).json()) as {
     status: string;
     setor: string;
   };
@@ -729,7 +739,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   const inserirApelido = getDb().prepare("INSERT INTO bot_setor_apelido (apelido, nome) VALUES (?, ?)");
   inserirApelido.run("BLOCO", "Bloco Zz A");
   inserirApelido.run("BLOCO", "Bloco Zz B");
-  const alias = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco&ano=2026"))).json()) as {
+  const alias = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco&ano=2027"))).json()) as {
     status: string;
     candidatos: Array<{ ordem: number; setor: string }>;
   };
@@ -741,7 +751,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   assert.equal(JSON.stringify(alias).includes("Equip ZZ"), false);
 
   for (const nome of ["A", "B", "C", "D", "E"]) inserirApelido.run("NAVIO", `Navio Zz ${nome}`);
-  const cinco = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=navio&ano=2026"))).json()) as {
+  const cinco = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=navio&ano=2027"))).json()) as {
     status: string;
     candidatos: unknown[];
   };
@@ -749,7 +759,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   assert.equal(cinco.candidatos.length, 5);
 
   for (let n = 1; n <= 6; n++) inserirApelido.run("SALA", `Sala Zz ${n}`);
-  const muitos = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=sala&ano=2026"));
+  const muitos = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=sala&ano=2027"));
   assert.equal(muitos.status, 200);
   const textoMuitos = await muitos.text();
   const jsonMuitos = JSON.parse(textoMuitos) as { status: string; message: string };
@@ -758,7 +768,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   assert.equal(textoMuitos.includes("SALA ZZ"), false);
   assert.equal(Object.hasOwn(jsonMuitos, "candidatos"), false);
 
-  const nenhum = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=inexistente%20zz&ano=2026"));
+  const nenhum = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=inexistente%20zz&ano=2027"));
   assert.equal(nenhum.status, 404);
   const jsonNenhum = (await nenhum.json()) as { status: string; message: string };
   assert.equal(jsonNenhum.status, "nao_encontrado");
@@ -766,12 +776,12 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   assert.equal(JSON.stringify(jsonNenhum).includes("inexistente"), false);
 
   process.env[AJUDA_CALIBRACAO_ENV] = "";
-  const vazia = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026"))).json()) as {
+  const vazia = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027"))).json()) as {
     comoConsultarNoEffort: null;
   };
   assert.equal(vazia.comoConsultarNoEffort, null);
   process.env[AJUDA_CALIBRACAO_ENV] = "Texto ficticio ZZ";
-  const ajuda = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026"))).json()) as {
+  const ajuda = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027"))).json()) as {
     comoConsultarNoEffort: string;
   };
   assert.equal(ajuda.comoConsultarNoEffort, "Texto ficticio ZZ");
@@ -783,7 +793,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
     )
     .run();
   getDb().prepare("INSERT INTO bot_usuario_setor (usuario_id, setor_codigo) VALUES (?, 'ZZA')").run(id);
-  const restrito = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco%20zz%20a&ano=2026"))).json()) as {
+  const restrito = (await (await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=bloco%20zz%20a&ano=2027"))).json()) as {
     status: string;
     setor?: string;
     meses?: Array<{ equipamentos: number }>;
@@ -791,15 +801,15 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   assert.equal(restrito.status, "ok");
   assert.equal(restrito.setor, "BLOCO ZZ A");
   assert.equal(restrito.meses?.[0]?.equipamentos, 1);
-  const foraDoVinculo = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026"));
+  const foraDoVinculo = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027"));
   assert.equal(foraDoVinculo.status, 404);
   assert.equal(((await foraDoVinculo.json()) as { status: string }).status, "nao_encontrado");
 
   const antesAuth = (getDb().prepare("SELECT COUNT(*) n FROM bot_api_auditoria").get() as { n: number }).n;
-  const semToken = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026", { token: null }));
+  const semToken = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027", { token: null }));
   assert.equal(semToken.status, 401);
   assert.equal((getDb().prepare("SELECT COUNT(*) n FROM bot_api_auditoria").get() as { n: number }).n, antesAuth);
-  const semFone = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026", { telefone: "+55 11 90000-0099" }));
+  const semFone = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027", { telefone: "+55 11 90000-0099" }));
   assert.equal(semFone.status, 403);
   const trilha = auditarTexto();
   assert.equal(trilha.includes("ZZEQUIP"), false);
@@ -810,7 +820,7 @@ test("A65 A66 A67 A68 A69 A70 calibração por setor, só do cache", async () =>
   globalThis.fetch = fetchAntes;
 
   getDb().exec("DELETE FROM pbi_cache");
-  const semCopia = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2026"));
+  const semCopia = await calibracao.GET(pedido("/api/bot/v1/calibracao?setor=uti%20zzteste&ano=2027"));
   assert.equal(semCopia.status, 503);
   assert.equal((await semCopia.text()).includes('"meses"'), false);
   assert.equal(

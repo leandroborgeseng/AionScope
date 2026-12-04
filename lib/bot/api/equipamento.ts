@@ -3,8 +3,9 @@
  */
 import { parsePbiDate } from "@/lib/pbi/dates";
 import { chaveTag, classeCronogramaBot, datasPorTipo, datasPublicas } from "@/lib/pbi/cronograma-datas";
+import { recortarParaSetor } from "./recorte-setor";
 import type { CronogramaItem, EquipamentoItem, OsAnaliticoItem } from "@/lib/pbi/types";
-import { contextoBot, papelAssistencial, papelGestao } from "./acesso";
+import { contextoBot, papelAssistencial, papelGestao, veCronogramaCompleto } from "./acesso";
 import { lerLista } from "./copia";
 import { casaRegistroComVinculo } from "./setor-usuario";
 import { cronogramaNoEscopoBot, oficinaNoEscopoBot } from "./escopo";
@@ -64,7 +65,8 @@ export function consultarEquipamento(tag: string, usuarioId: string, agora = new
     : null;
 
   const daTag = planos.filter((linha) => chaveTag(linha.Tag) === chave && cronogramaNoEscopoBot(linha));
-  const datas = datasPorTipo(daTag, agora);
+  const datas = recortarParaSetor(datasPorTipo(daTag, agora), daTag.length > 0, !veCronogramaCompleto(ctx.papel));
+  if (!datas) return json(404, { ok: false, message: "Não encontrei." });
   const preventiva = datas.preventiva.mes
     ? { mes: datas.preventiva.mes, plano: datas.preventiva.plano }
     : null;
