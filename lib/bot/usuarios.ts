@@ -418,6 +418,7 @@ export function excluirUsuario(id: string, agora = new Date()): FalhaCadastro | 
   try {
     db.transaction(() => {
       auditar("excluir", atual.id, 200, agora);
+      db.prepare("DELETE FROM bot_conversa WHERE usuario_id = ?").run(atual.id);
       db.prepare("DELETE FROM bot_usuario_setor WHERE usuario_id = ?").run(atual.id);
       db.prepare("DELETE FROM bot_usuario WHERE id = ?").run(atual.id);
       aposExclusao(db);
