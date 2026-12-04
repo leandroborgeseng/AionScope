@@ -87,7 +87,7 @@ Se o modelo não escolher ferramenta, a resposta é "Não encontrei essa informa
 | --- | --- |
 | `AIONSCOPE_BOT_IA_ATIVA` | Só `true` liga a IA. Desligada: `permitido` fica sem resposta automática. |
 | `XAI_API_KEY` | Chave da API da xAI. Segredo, só no ambiente (Coolify, com OK do Leandro). Nunca no chat nem no git. |
-| `AIONSCOPE_BOT_IA_MODELO` | Modelo. Padrão `grok-4.7`, o modelo vigente para chat e tools na doc oficial (docs.x.ai, página de modelos, atualizada em 26/11/2026). Valor inválido cai no padrão. |
+| `AIONSCOPE_BOT_IA_MODELO` | Modelo. Padrão `grok-4.20-0309-non-reasoning` (modelo leve da conta xAI, listado em GET `/v1/models`). Valor inválido cai no padrão. A 2ª chamada (redação) usa `max_tokens=600`. |
 
 Limites: a mensagem já passou pela cota técnica por pessoa e pelos limites por pessoa da triagem (10/h, 30/dia). A IA não soma outra contagem; cada pergunta liberada gera até 2 chamadas ao modelo.
 

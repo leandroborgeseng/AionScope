@@ -8,9 +8,11 @@ export const XAI_BASE_URL = "https://api.x.ai/v1";
 export const ENV_XAI_API_KEY = "XAI_API_KEY";
 export const ENV_IA_MODELO = "AIONSCOPE_BOT_IA_MODELO";
 export const ENV_IA_ATIVA = "AIONSCOPE_BOT_IA_ATIVA";
-/** Conferido na doc oficial (docs.x.ai, modelos, 26/11/2026): grok-4.7 é o modelo vigente para chat e tools. */
-export const MODELO_PADRAO = "grok-4.7";
+/** Modelo leve da conta xAI (aparece em GET /v1/models). Trocável por AIONSCOPE_BOT_IA_MODELO. */
+export const MODELO_PADRAO = "grok-4.20-0309-non-reasoning";
 export const TIMEOUT_PADRAO_MS = 30_000;
+/** Teto da 2ª chamada (redação da resposta). */
+export const MAX_TOKENS_REDACAO = 600;
 
 export class IaIndisponivel extends Error {
   constructor(readonly motivo: "nao_configurado" | "timeout" | "conexao" | "http" | "resposta") {
@@ -71,6 +73,7 @@ export async function completarChat(
   mensagens: MensagemChat[],
   tools: FerramentaChat[] | null,
   prazoMs: number,
+  maxTokens?: number,
 ): Promise<RespostaChat> {
   const chave = (process.env[ENV_XAI_API_KEY] ?? "").trim();
   if (!chave) throw new IaIndisponivel("nao_configurado");
@@ -81,6 +84,7 @@ export async function completarChat(
     corpo.tools = tools;
     corpo.tool_choice = "auto";
   }
+  if (maxTokens && maxTokens > 0) corpo.max_tokens = maxTokens;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), prazoMs);
   let dados: unknown;

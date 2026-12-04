@@ -13,7 +13,7 @@ import { ENV_APP_SECRET, ENV_WEBHOOK_ATIVO } from "@/lib/bot/whatsapp/webhook";
 import * as webhook from "../../../app/api/whatsapp/webhook/route";
 import { validarChamada } from "./ferramentas";
 import { MSG_IA_NAO_ENCONTROU, MSG_IA_REGISTRADA, responderComIa } from "./responder";
-import { ENV_IA_ATIVA, ENV_IA_MODELO, ENV_XAI_API_KEY, MODELO_PADRAO, __setFetchIaParaTestes, modeloIa } from "./xai";
+import { ENV_IA_ATIVA, ENV_IA_MODELO, ENV_XAI_API_KEY, MAX_TOKENS_REDACAO, MODELO_PADRAO, __setFetchIaParaTestes, modeloIa } from "./xai";
 
 const AGORA = new Date();
 const CADASTRADO = "5511900000110";
@@ -130,7 +130,7 @@ function gravarCopia(resource: string, data: unknown) {
 }
 
 function respostaChat(mensagem: Record<string, unknown>, uso = { prompt_tokens: 11, completion_tokens: 7 }) {
-  return new Response(JSON.stringify({ model: "grok-4.7", choices: [{ message: mensagem }], usage: uso }), {
+  return new Response(JSON.stringify({ model: MODELO_PADRAO, choices: [{ message: mensagem }], usage: uso }), {
     status: 200,
     headers: { "content-type": "application/json" },
   });
@@ -181,6 +181,8 @@ test("escolha de ferramenta: consultar_os busca a OS e a redação vira a respos
   assert.equal(pedidosIa[0]?.url, "https://api.x.ai/v1/chat/completions");
   assert.equal(pedidosIa[0]?.corpo.model, MODELO_PADRAO);
   assert.ok(Array.isArray(pedidosIa[0]?.corpo.tools));
+  assert.equal(pedidosIa[0]?.corpo.max_tokens, undefined);
+  assert.equal(pedidosIa[1]?.corpo.max_tokens, MAX_TOKENS_REDACAO);
   const segunda = JSON.stringify(pedidosIa[1]?.corpo.messages);
   assert.match(segunda, /12345/);
   assert.equal(r.tokensEntrada, 22);
@@ -287,6 +289,7 @@ test("dados pessoais: CPF, telefone e e-mail da pergunta e nomes de pessoas dos 
 });
 
 test("modelo configurável por AIONSCOPE_BOT_IA_MODELO; inválido cai no padrão", () => {
+  assert.equal(modeloIa(), "grok-4.20-0309-non-reasoning");
   process.env[ENV_IA_MODELO] = "grok-4.7";
   assert.equal(modeloIa(), "grok-4.7");
   process.env[ENV_IA_MODELO] = "modelo com espaço";
@@ -339,7 +342,7 @@ test("webhook: permitido com IA ligada responde e registra pela lógica da fase 
   assert.equal(linhas.length, 1);
   assert.equal(linhas[0]?.decisao, "permitido");
   assert.equal(linhas[0]?.resposta, "A OS 12345 está aberta.");
-  assert.equal(linhas[0]?.modelo, "grok-4.7");
+  assert.equal(linhas[0]?.modelo, MODELO_PADRAO);
 });
 
 test("webhook: falha da IA responde a mensagem padrão e a pergunta continua registrada", async () => {

@@ -15,7 +15,7 @@ import {
   validarChamada,
   type NomeFerramenta,
 } from "./ferramentas";
-import { IaIndisponivel, TIMEOUT_PADRAO_MS, completarChat, iaAtiva, modeloIa, type MensagemChat } from "./xai";
+import { IaIndisponivel, MAX_TOKENS_REDACAO, TIMEOUT_PADRAO_MS, completarChat, iaAtiva, modeloIa, type MensagemChat } from "./xai";
 
 export const MSG_IA_REGISTRADA =
   "Sua pergunta foi registrada e alguém da equipe da Engenharia Clínica vai responder.";
@@ -35,18 +35,15 @@ export type ResultadoIa = {
 };
 
 const SISTEMA_ESCOLHA =
-  "Você atende a Engenharia Clínica de um hospital pelo WhatsApp. " +
-  "Escolha UMA ferramenta para buscar os dados que respondem à pergunta. Não escreva SQL. " +
-  "Use só os parâmetros listados na ferramenta. Não invente número de OS, TAG nem setor. " +
-  "Se a pergunta não for sobre equipamentos, ordens de serviço, preventivas, calibração, segurança elétrica ou cronograma, não chame ferramenta. " +
+  "Engenharia Clínica, WhatsApp. Escolha UMA ferramenta. Sem SQL. " +
+  "Use só os parâmetros da ferramenta. Não invente OS, TAG nem setor. " +
+  "Fora de equipamentos, OS, preventiva, calibração, segurança elétrica ou cronograma, não chame ferramenta. " +
   "Não peça nem repita CPF, telefone ou e-mail.";
 
 const SISTEMA_REDACAO =
-  "Responda em português do Brasil, curto (até 6 frases), só com os dados do JSON recebido. " +
-  "Não invente número, data, equipamento ou setor. " +
-  "Se o status não for 200, se vier vazio, ou se o JSON disser que não encontrou, diga que não encontrou essa informação. " +
-  "Não cite CPF, telefone, e-mail nem nome de pessoas. Não use JSON na resposta. " +
-  "Texto simples, pode usar *negrito* do WhatsApp.";
+  "Português do Brasil, curto (até 6 frases), só com o JSON. Sem inventar. " +
+  "Se status ≠ 200, vazio ou não encontrou, diga que não encontrou. " +
+  "Sem CPF, telefone, e-mail ou nome de pessoas. Sem JSON. Pode usar *negrito*.";
 
 function cortar(texto: string) {
   const limpo = texto.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
@@ -142,6 +139,7 @@ export async function responderComIa(
       ],
       null,
       prazo - Date.now(),
+      MAX_TOKENS_REDACAO,
     );
     tokensEntrada += redacao.tokensEntrada;
     tokensSaida += redacao.tokensSaida;
