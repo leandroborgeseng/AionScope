@@ -102,7 +102,7 @@ function definirNodeEnv(valor: string | undefined) {
 test("allowlist literal: rotas exatas e arquivos públicos", () => {
   assert.deepEqual(
     [...ROTAS_EXATAS],
-    ["/login", "/api/v1/health", "/api/v1/painel/login", "/api/v1/painel/logout"],
+    ["/login", "/api/v1/health", "/api/v1/painel/login", "/api/v1/painel/logout", "/api/whatsapp/webhook"],
   );
   assert.deepEqual(
     [...ARQUIVOS_PUBLICOS],

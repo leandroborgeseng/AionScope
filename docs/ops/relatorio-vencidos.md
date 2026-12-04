@@ -12,6 +12,8 @@ Toda terça, das 09:00 às 09:59 em `America/Sao_Paulo`, o mesmo agendador da c�
 | `RELATORIO_VENCIDOS_DESTINO` | Único destino: celular do Brasil, `55` + DDD válido + `9` + 8 dígitos. Outro número, fixo ou texto inválido: não envia e a auditoria guarda só o motivo, sem o número. |
 | `AIONSCOPE_WHATSAPP_URL` | POST da Cloud API. Ex.: `https://graph.facebook.com/v21.0/PHONE_NUMBER_ID/messages`. Sem id real no git. |
 | `AIONSCOPE_WHATSAPP_TOKEN` | Bearer. Só no ambiente. |
+| `RELATORIO_VENCIDOS_MODELO` | Nome do modelo aprovado na Meta. Preenchido: envia o modelo primeiro (com o resumo) e depois as partes em texto. Vazio: só texto, como antes. |
+| `RELATORIO_VENCIDOS_MODELO_IDIOMA` | Idioma do modelo. Padrão `pt_BR`. |
 
 Não há número de bot, token nem telefone real no código.
 
@@ -28,3 +30,7 @@ Equipamento inativo fica de fora do relatório: `Status` preenchido com algo dif
 ## Auditoria
 
 A tabela `relatorio_vencidos_envio` (migration 023) guarda slot, data, `partes` (quantas partes desta tentativa foram enviadas, não o total planejado), `tentativas`, status (`reservado`, `enviado`, `erro`) e o telefone mascarado (`***-****-1234`). Não há coluna para o número completo. A migration 022 continua reservada à conversa do bot. `lib/bot/whatsapp/enviar.ts` é o POST usado por este relatório; as rotas do bot não enviam mensagem.
+
+## Modelo (mensagens proativas)
+
+A Meta só aceita mensagem livre da empresa dentro de 24h depois da última mensagem do destinatário. Fora disso, é preciso um modelo aprovado. Com `RELATORIO_VENCIDOS_MODELO`, o relatório manda o modelo primeiro e depois tenta as partes em texto. Se o texto for recusado, o slot fica `enviado` com o motivo `texto recusado após o modelo: ...` na coluna `erro`, e não há nova tentativa. Se o modelo falhar, o slot fica `erro` e vale a regra de até 3 tentativas. Detalhes e o texto sugerido do modelo: `docs/ops/whatsapp-cloud-direto.md`.

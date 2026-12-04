@@ -23,6 +23,8 @@ export const ROTAS_EXATAS = [
   "/api/v1/health",
   "/api/v1/painel/login",
   "/api/v1/painel/logout",
+  // Webhook da WhatsApp Cloud API: sem sessão do painel; o POST é protegido pela assinatura da Meta.
+  "/api/whatsapp/webhook",
 ] as const;
 
 /** Arquivos de `public/` e o favicon de `app/favicon.ico`. Sem dado confidencial. */
