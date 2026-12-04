@@ -14,7 +14,7 @@ Tudo começa desligado: o webhook só responde com `AIONSCOPE_WHATSAPP_WEBHOOK_A
    - Ignora `statuses` (entregue/lido), ecos (`smb_message_echoes`) e mensagens que não são `text`.
    - Mensagem de texto vai para a **mesma triagem da fase 2** (`triar`), com o número do remetente como telefone, igual ao `/conversa`. Valem `AIONSCOPE_BOT_CONVERSA_ATIVA`, os limites por pessoa (10/h, 30/dia por padrão), a cota técnica por pessoa e a retenção (limpeza diária).
    - Responde por `enviarTextoWhatsApp` quando a triagem tem mensagem pronta: menu, fora de escopo, setor fora do cadastro, limite, não cadastrado, e desativado (conversa desligada). A pessoa acabou de escrever, então está dentro da janela de 24h e texto livre é permitido.
-   - **`permitido` fica registrado sem resposta.** O AionScope não tem LLM. Quem responde é o consumidor que lê o registro e grava a resposta em `POST /api/bot/v1/conversa/{registroId}/resposta`. Para o bot responder sozinho as perguntas permitidas, falta esse passo (LLM ou consumidor).
+   - **`permitido` com a IA ligada** (`AIONSCOPE_BOT_IA_ATIVA=true`): o Grok (API da xAI) escolhe uma ferramenta estruturada, a ferramenta roda com o recorte de setor da pessoa, o Grok redige a resposta e o webhook envia pelo WhatsApp. A resposta é gravada pela mesma lógica de `POST /api/bot/v1/conversa/{registroId}/resposta`. Com a IA desligada, `permitido` fica registrado sem resposta, como antes.
 2. **Envio por modelo** `enviarModeloWhatsApp(destino, nomeModelo, idioma, parametros)` em `lib/bot/whatsapp/enviar.ts` (`type: template`).
 3. **Relatório semanal**: com `RELATORIO_VENCIDOS_MODELO` preenchido, manda primeiro o modelo com um parâmetro de resumo (ex.: `3 manutenções vencidas — semana de 01/12`) e depois as partes em texto.
    - Se o texto for recusado depois do modelo (fora da janela de 24h), o slot fica `enviado` com o motivo em `erro` (`texto recusado após o modelo: ...`). Não tenta de novo.
@@ -63,3 +63,32 @@ Regras da Meta para o corpo: a variável não pode ficar no começo nem no fim d
 7. **Coolify** (com OK do Leandro): gravar `AIONSCOPE_WHATSAPP_URL` (com o Phone number ID), `AIONSCOPE_WHATSAPP_TOKEN`, `AIONSCOPE_WHATSAPP_APP_SECRET`, `AIONSCOPE_WHATSAPP_VERIFY_TOKEN`, `RELATORIO_VENCIDOS_DESTINO`, e então `AIONSCOPE_WHATSAPP_WEBHOOK_ATIVO=true` e `RELATORIO_VENCIDOS_MODELO=relatorio_vencidos_semanal`.
 
 Segredos só pelo ambiente do Coolify ou cartão seguro. Nunca no chat nem no git.
+
+## IA para perguntas liberadas (Grok via API da xAI)
+
+Decisão do Leandro (t523): ligar uma IA para responder as perguntas válidas com os dados do AionScope. Provedor: **xAI (Grok)**, API compatível com OpenAI, `POST https://api.x.ai/v1/chat/completions` com `tools` (function calling).
+
+### Fluxo
+1. A triagem da fase 2 decide. Só `permitido` segue para a IA. As outras decisões (menu, fora de escopo, limite, não cadastrado) respondem a mensagem padrão, sem IA.
+2. 1ª chamada: o modelo recebe a pergunta **mascarada** e a lista de ferramentas. Ele escolhe uma ou nenhuma.
+3. A ferramenta roda no servidor com o `usuarioId` da pessoa identificada, chamando as mesmas funções da API do bot v1. O recorte de setor e papel é o mesmo.
+4. O resultado é limpo: saem solicitante, técnico, responsável e matrículas; CPF, telefone e e-mail são mascarados; listas longas são cortadas.
+5. 2ª chamada: o modelo redige em português, curto, só com esses dados.
+6. A resposta é gravada no registro da conversa (resposta, horário, tokens, modelo) e enviada por `enviarTextoWhatsApp`.
+
+Ferramentas: `consultar_os` (número), `listar_os_abertas` (setor, TAG, corretiva), `consultar_equipamento` (TAG), `consultar_cronograma` (setor ou TAG), `consultar_calibracao` (setor, ano), `consultar_historico_corretivas` (setor, ano). Não há SQL livre. Parâmetro desconhecido, número não numérico ou ano fora de 2000–2100 é recusado antes da consulta.
+
+### Falhas
+Sem `XAI_API_KEY`, timeout (30 s para as duas chamadas juntas), erro HTTP, rede ou resposta vazia: o usuário recebe "Sua pergunta foi registrada e alguém da equipe da Engenharia Clínica vai responder." A pergunta continua registrada, e a resposta gravada leva `modelo = fallback`.
+Se o modelo não escolher ferramenta, a resposta é "Não encontrei essa informação nos dados do AionScope. Sua pergunta ficou registrada para a equipe da Engenharia Clínica."
+
+### Variáveis
+| Variável | Uso |
+| --- | --- |
+| `AIONSCOPE_BOT_IA_ATIVA` | Só `true` liga a IA. Desligada: `permitido` fica sem resposta automática. |
+| `XAI_API_KEY` | Chave da API da xAI. Segredo, só no ambiente (Coolify, com OK do Leandro). Nunca no chat nem no git. |
+| `AIONSCOPE_BOT_IA_MODELO` | Modelo. Padrão `grok-4.7`, o modelo vigente para chat e tools na doc oficial (docs.x.ai, página de modelos, atualizada em 26/11/2026). Valor inválido cai no padrão. |
+
+Limites: a mensagem já passou pela cota técnica por pessoa e pelos limites por pessoa da triagem (10/h, 30/dia). A IA não soma outra contagem; cada pergunta liberada gera até 2 chamadas ao modelo.
+
+Observação: a doc da xAI marca o Chat Completions como legado e recomenda a Responses API. O endpoint `/v1/chat/completions` continua listado e aceita `tools`. Se a xAI desligar o endpoint, a troca é só no cliente `lib/bot/ia/xai.ts`.

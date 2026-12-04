@@ -19,6 +19,8 @@ import { conversaAtiva } from "@/lib/bot/conversa/config";
 import { limparConversasSeDiaNovo } from "@/lib/bot/conversa/retencao";
 import { triar } from "@/lib/bot/conversa/triagem";
 import { getDb } from "@/lib/db/client";
+import { registrarRespostaIa, responderComIa } from "@/lib/bot/ia/responder";
+import { iaAtiva } from "@/lib/bot/ia/xai";
 import { enviarTextoWhatsApp } from "./enviar";
 
 export const ENV_WEBHOOK_ATIVO = "AIONSCOPE_WHATSAPP_WEBHOOK_ATIVO";
@@ -142,6 +144,21 @@ export async function processarMensagemTexto(msg: MensagemTexto, agora = new Dat
     decisao = typeof resultado.corpo.decisao === "string" ? resultado.corpo.decisao : `http_${resultado.status}`;
     // 400 (pergunta vazia ou inválida) não tem mensagem para o usuário.
     resposta = resultado.status === 200 ? textoDeResposta(resultado.corpo) : null;
+    if (decisao === "permitido" && iaAtiva()) {
+      const registroId = typeof resultado.corpo.registroId === "string" ? resultado.corpo.registroId : "";
+      const identificado = identificarRemetente(telefone);
+      if (registroId && identificado.ok) {
+        const ia = await responderComIa(msg.texto, identificado.usuarioId, agora);
+        if (ia.origem !== "desligada" && ia.texto) {
+          try {
+            registrarRespostaIa(registroId, ia, agora);
+          } catch {
+            console.error("[bot-ia] falha ao registrar a resposta");
+          }
+          resposta = ia.texto;
+        }
+      }
+    }
   }
   if (!resposta) return { decisao, respondeu: false, envioOk: null };
   const envio = await enviarTextoWhatsApp(msg.de, resposta);
