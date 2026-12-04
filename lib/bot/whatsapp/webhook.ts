@@ -5,9 +5,10 @@
  * - Idempotente pelo wamid (migration 025, só o id e o horário).
  * - Só mensagens de texto recebidas. Status e eco são ignorados.
  * - A mensagem vai para a mesma triagem da fase 2 (`triar`), com a flag, os limites e a retenção dela.
- * - A resposta ao usuário sai por `enviarTextoWhatsApp` só quando a triagem tem mensagem pronta
- *   (menu, fora de escopo, limite, não cadastrado, desativado). `permitido` fica registrado
- *   sem resposta: o AionScope não tem LLM; quem responde é o consumidor que registra a resposta.
+ * - A resposta ao usuário sai por `enviarTextoWhatsApp` quando a triagem tem mensagem pronta
+ *   (menu, fora de escopo, limite, não cadastrado, desativado) ou, em `permitido` com a IA
+ *   ligada, quando o Grok redige a resposta (ou o fallback, se a IA falhar). Com a IA
+ *   desligada, `permitido` fica registrado sem resposta automática.
  * O número do remetente só passa para a triagem, como no /conversa. Não vai para log.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -108,6 +109,11 @@ export function reservarWamid(wamid: string, agora = new Date()) {
   return info.changes === 1;
 }
 
+/** Libera a reserva se o processamento falhou antes de concluir, para a reentrega da Meta ser tratada. */
+export function liberarWamid(wamid: string) {
+  getDb().prepare("DELETE FROM whatsapp_webhook_mensagem WHERE wamid = ?").run(wamid);
+}
+
 export type ResultadoMensagem = {
   decisao: string;
   respondeu: boolean;
@@ -125,7 +131,7 @@ function cotaTecnicaEstourou(telefone: string) {
   return !consumirLimiteApi([chaveLimite("pessoa", identificado.usuarioId)]).permitido;
 }
 
-export async function processarMensagemTexto(msg: MensagemTexto, agora = new Date()): Promise<ResultadoMensagem> {
+async function processarMensagemTextoBase(msg: MensagemTexto, agora = new Date()): Promise<ResultadoMensagem> {
   const telefone = normalizarTelefone(msg.de) ?? msg.de;
   let resposta: string | null;
   let decisao: string;
@@ -166,6 +172,17 @@ export async function processarMensagemTexto(msg: MensagemTexto, agora = new Dat
   return { decisao, respondeu: true, envioOk: envio.ok };
 }
 
+type ProcessarMensagem = (msg: MensagemTexto, agora?: Date) => Promise<ResultadoMensagem>;
+let processarMensagem: ProcessarMensagem = processarMensagemTextoBase;
+
+export async function processarMensagemTexto(msg: MensagemTexto, agora = new Date()) {
+  return processarMensagem(msg, agora);
+}
+
+export function __setProcessarMensagemParaTestes(fn: ProcessarMensagem | null) {
+  processarMensagem = fn ?? processarMensagemTextoBase;
+}
+
 export type ResumoWebhook = {
   recebidas: number;
   duplicadas: number;
@@ -181,9 +198,14 @@ export async function processarEventoWebhook(payload: unknown, agora = new Date(
       continue;
     }
     try {
-      resumo.resultados.push(await processarMensagemTexto(msg, agora));
+      resumo.resultados.push(await processarMensagem(msg, agora));
     } catch {
       console.error("[whatsapp-webhook] falha ao processar mensagem");
+      try {
+        liberarWamid(msg.wamid);
+      } catch {
+        /* a reentrega ainda pode falhar, mas não escondemos o erro original */
+      }
     }
   }
   return resumo;

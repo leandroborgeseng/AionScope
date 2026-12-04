@@ -112,14 +112,13 @@ export async function responderComIa(
       };
     }
     const validacao = validarChamada(chamada.nome, chamada.argumentos);
-    let resultadoTexto: string;
     if (!validacao.ok) {
-      resultadoTexto = JSON.stringify({ status: 400, dados: { erro: "parâmetros inválidos" } });
-    } else {
-      ferramenta = validacao.nome;
-      const resultado = await executarFerramenta(validacao.nome, validacao.parametros, usuarioId, agora);
-      resultadoTexto = dadosParaTexto(resultado);
+      // Ferramenta inexistente ou argumentos inválidos: não consulta e não redige.
+      return { ...fallback(validacao.motivo), tokensEntrada, tokensSaida };
     }
+    ferramenta = validacao.nome;
+    const resultado = await executarFerramenta(validacao.nome, validacao.parametros, usuarioId, agora);
+    const resultadoTexto = dadosParaTexto(resultado);
     const redacao = await completarChat(
       [
         { role: "system", content: SISTEMA_REDACAO },
@@ -148,7 +147,7 @@ export async function responderComIa(
     return {
       texto,
       origem: "ia",
-      motivo: validacao.ok ? null : "parametro_invalido",
+      motivo: null,
       ferramenta,
       tokensEntrada,
       tokensSaida,

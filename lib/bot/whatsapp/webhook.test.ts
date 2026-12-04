@@ -15,6 +15,7 @@ import {
   ENV_APP_SECRET,
   ENV_VERIFY_TOKEN,
   ENV_WEBHOOK_ATIVO,
+  __setProcessarMensagemParaTestes,
   assinaturaConfere,
   extrairMensagensTexto,
 } from "@/lib/bot/whatsapp/webhook";
@@ -40,6 +41,7 @@ before(() => {
 after(() => {
   closeDbForTests();
   __setFetchWhatsAppParaTestes(null);
+  __setProcessarMensagemParaTestes(null);
   process.env = envAntes;
   rmSync(dir, { recursive: true, force: true });
 });
@@ -54,6 +56,7 @@ beforeEach(() => {
   delete process.env[ENV_PERGUNTAS_HORA];
   resetLimiteApi();
   envios = [];
+  __setProcessarMensagemParaTestes(null);
   __setFetchWhatsAppParaTestes(async (_url, init) => {
     const corpo = JSON.parse(String(init?.body)) as { to: string; type: string; text?: { body: string } };
     envios.push({ to: corpo.to, type: corpo.type, texto: corpo.text?.body ?? "" });
@@ -261,4 +264,26 @@ test("a rota do webhook é pública no middleware (sem sessão)", () => {
 test("a tabela de idempotência não guarda telefone nem texto", async () => {
   const colunas = getDb().prepare("PRAGMA table_info(whatsapp_webhook_mensagem)").all() as Array<{ name: string }>;
   assert.deepEqual(colunas.map((c) => c.name).sort(), ["recebido_em", "wamid"]);
+});
+
+test("B-4: falha no processamento libera o wamid e a reentrega da Meta é tratada", async () => {
+  pessoa("+55 11 90000-0110");
+  let tentativas = 0;
+  __setProcessarMensagemParaTestes(async (msg) => {
+    tentativas += 1;
+    if (tentativas === 1) throw new Error("falha simulada no processamento");
+    return { decisao: "menu", respondeu: true, envioOk: true };
+  });
+  const payload = evento([texto("wamid.B4", CADASTRADO, "ajuda")]);
+  assert.equal((await post(payload)).status, 200);
+  assert.equal(wamids(), 0);
+  assert.equal(tentativas, 1);
+
+  assert.equal((await post(payload)).status, 200);
+  assert.equal(tentativas, 2);
+  assert.equal(wamids(), 1);
+
+  assert.equal((await post(payload)).status, 200);
+  assert.equal(tentativas, 2);
+  assert.equal(wamids(), 1);
 });

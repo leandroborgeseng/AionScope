@@ -92,3 +92,9 @@ Se o modelo não escolher ferramenta, a resposta é "Não encontrei essa informa
 Limites: a mensagem já passou pela cota técnica por pessoa e pelos limites por pessoa da triagem (10/h, 30/dia). A IA não soma outra contagem; cada pergunta liberada gera até 2 chamadas ao modelo.
 
 Observação: a doc da xAI marca o Chat Completions como legado e recomenda a Responses API. O endpoint `/v1/chat/completions` continua listado e aceita `tools`. Se a xAI desligar o endpoint, a troca é só no cliente `lib/bot/ia/xai.ts`.
+
+## Limitações conhecidas
+
+- **Nome em texto livre (B-2).** A pergunta vai ao modelo já mascarada para CPF, telefone e e-mail. Nomes de pessoas só são removidos quando aparecem em campos estruturados (solicitante, técnico, responsável, matrículas). Um nome dito no texto da pergunta ("meu nome é Maria Silva…") chega ao modelo como está.
+- **Texto recusado depois do modelo do relatório (B-3).** Com `RELATORIO_VENCIDOS_MODELO`, se o texto livre for recusado depois do template (fora da janela de 24h), o slot fica `enviado` com o motivo na auditoria e não há nova tentativa. É intencional: o aviso pelo modelo já saiu; repetir poderia mandar o template de novo.
+

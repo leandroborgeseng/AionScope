@@ -201,14 +201,26 @@ test("parâmetros inválidos: ferramenta desconhecida, SQL, campo extra e númer
   assert.equal(ok.ok, true);
 });
 
-test("parâmetro inválido vindo do modelo: não consulta e a redação recebe erro de parâmetros", async () => {
+test("B-1: ferramenta inexistente ou argumentos inválidos caem no fallback, sem consultar e sem texto do modelo", async () => {
   const usuarioId = pessoa("+55 11 90000-0110");
-  mockIa(chamada("consultar_os", { numero: "abc" }), "Não encontrei essa informação.");
-  const r = await responderComIa("status da OS abc", usuarioId, AGORA);
-  assert.equal(r.origem, "ia");
-  assert.equal(r.motivo, "parametro_invalido");
-  assert.equal(r.ferramenta, null);
-  assert.match(JSON.stringify(pedidosIa[1]?.corpo.messages), /parâmetros inválidos/);
+  gravarCopia("os-analitico", [osItem("12345", "UTI ZZTESTE")]);
+
+  mockIa(chamada("executar_sql", { sql: "select 1" }), "Texto redigido pelo modelo.");
+  const sql = await responderComIa("status da OS 12345", usuarioId, AGORA);
+  assert.equal(sql.origem, "fallback");
+  assert.equal(sql.motivo, "ferramenta_desconhecida");
+  assert.equal(sql.texto, MSG_IA_REGISTRADA);
+  assert.equal(sql.ferramenta, null);
+  assert.equal(pedidosIa.length, 1);
+
+  pedidosIa = [];
+  mockIa(chamada("consultar_os", { numero: "abc" }), "Texto redigido pelo modelo.");
+  const invalido = await responderComIa("status da OS abc", usuarioId, AGORA);
+  assert.equal(invalido.origem, "fallback");
+  assert.equal(invalido.motivo, "parametro_invalido");
+  assert.equal(invalido.texto, MSG_IA_REGISTRADA);
+  assert.equal(pedidosIa.length, 1);
+  assert.equal(JSON.stringify(pedidosIa).includes("Texto redigido pelo modelo."), false);
 });
 
 test("modelo sem ferramenta: diz que não encontrou, sem inventar", async () => {
