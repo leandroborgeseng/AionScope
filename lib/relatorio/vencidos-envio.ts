@@ -4,18 +4,54 @@
  */
 import { getDb } from "@/lib/db/client";
 import { ehCelularBrasil } from "@/lib/bot/telefone";
-import { digitosDestino, enviarTextoWhatsApp, type ResultadoWhatsApp, whatsappConfigurado } from "@/lib/bot/whatsapp/enviar";
+import {
+  IDIOMA_MODELO_PADRAO,
+  digitosDestino,
+  enviarModeloWhatsApp,
+  enviarTextoWhatsApp,
+  type ResultadoWhatsApp,
+  whatsappConfigurado,
+} from "@/lib/bot/whatsapp/enviar";
+import { paredeSaoPaulo } from "@/lib/pbi/dates";
 import { chaveSlot, relatorioAtivo } from "./vencidos-horario";
 import { montarPrevia } from "./vencidos-leitura";
 import { RESERVA_ORFA_MS, TETO_TENTATIVAS, concluirEnvio, lerSlot, podeRepetir, reclamarSlot, tocarSlot } from "./vencidos-slot";
 
 export type Enviador = (destino: string, texto: string) => Promise<ResultadoWhatsApp>;
 
+export type EnviadorModelo = (
+  destino: string,
+  nomeModelo: string,
+  idioma: string,
+  parametros: string[],
+) => Promise<ResultadoWhatsApp>;
+
 export type OpcoesEnvio = {
   agora?: Date;
   enviar?: Enviador;
+  enviarModelo?: EnviadorModelo;
   destino?: string;
 };
+
+export const ENV_MODELO = "RELATORIO_VENCIDOS_MODELO";
+export const ENV_MODELO_IDIOMA = "RELATORIO_VENCIDOS_MODELO_IDIOMA";
+
+/** Nome do modelo aprovado na Meta. Vazio: comportamento antigo, só texto. */
+export function modeloDoRelatorio() {
+  const nome = (process.env[ENV_MODELO] ?? "").trim();
+  if (!nome) return null;
+  const idioma = (process.env[ENV_MODELO_IDIOMA] ?? "").trim() || IDIOMA_MODELO_PADRAO;
+  return { nome, idioma };
+}
+
+/** Parâmetro único do modelo: curto, numa linha, sem quebra. */
+export function resumoDoModelo(total: number, agora: Date) {
+  const relogio = paredeSaoPaulo(agora);
+  const dd = String(relogio.getDate()).padStart(2, "0");
+  const mm = String(relogio.getMonth() + 1).padStart(2, "0");
+  const quantidade = total === 1 ? "1 manutenção vencida" : `${total} manutenções vencidas`;
+  return `${quantidade} — semana de ${dd}/${mm}`;
+}
 
 export type ResultadoEnvio =
   | { enviou: false; motivo: "desligado" | "fora_de_horario" | "sem_destino" | "sem_whatsapp" | "copia" | "slot_ocupado" }
@@ -130,11 +166,35 @@ export async function executarRelatorioVencidos(opts: OpcoesEnvio = {}): Promise
   if (!reclamarSlot(slot, mascara, agora)) return { enviou: false, motivo: "slot_ocupado" };
 
   let enviadas = 0;
+  const modelo = modeloDoRelatorio();
+  if (modelo) {
+    const enviarModelo = opts.enviarModelo ?? enviarModeloWhatsApp;
+    let resultadoModelo: ResultadoWhatsApp;
+    try {
+      tocarSlot(slot, new Date(Math.max(Date.now(), agora.getTime())));
+      resultadoModelo = await enviarModelo(destino, modelo.nome, modelo.idioma, [resumoDoModelo(previa.total, agora)]);
+    } catch (err) {
+      resultadoModelo = { ok: false, erro: err instanceof Error ? err.message : "Falha ao enviar." };
+    }
+    if (!resultadoModelo.ok) {
+      const mensagem = erroSeguro(`modelo: ${resultadoModelo.erro}`, destino);
+      concluirEnvio(slot, 0, "erro", mensagem, agora);
+      return { enviou: false, motivo: "erro", slot, erro: mensagem };
+    }
+  }
   try {
     for (const parte of previa.partes) {
       tocarSlot(slot, new Date(Math.max(Date.now(), agora.getTime())));
       const resultado = await enviar(destino, parte);
       if (!resultado.ok) {
+        if (modelo) {
+          // O modelo já abriu o aviso. Texto recusado (fora da janela de 24h) não tenta de novo:
+          // o slot fica `enviado` e a auditoria guarda o motivo.
+          const mensagem = erroSeguro(`texto recusado após o modelo: ${resultado.erro}`, destino);
+          concluirEnvio(slot, enviadas, "enviado", mensagem, agora);
+          console.warn(`[relatorio-vencidos] texto recusado após o modelo slot=${slot} partes=${enviadas}`);
+          return { enviou: true, slot, partes: enviadas };
+        }
         concluirEnvio(slot, enviadas, "erro", erroSeguro(resultado.erro, destino), agora);
         return { enviou: false, motivo: "erro", slot, erro: erroSeguro(resultado.erro, destino) };
       }
@@ -143,6 +203,11 @@ export async function executarRelatorioVencidos(opts: OpcoesEnvio = {}): Promise
     }
   } catch (err) {
     const mensagem = erroSeguro(err instanceof Error ? err.message : "Falha ao enviar.", destino);
+    if (modelo) {
+      const nota = `texto recusado após o modelo: ${mensagem}`.slice(0, 200);
+      concluirEnvio(slot, enviadas, "enviado", nota, agora);
+      return { enviou: true, slot, partes: enviadas };
+    }
     concluirEnvio(slot, enviadas, "erro", mensagem, agora);
     return { enviou: false, motivo: "erro", slot, erro: mensagem };
   }

@@ -29,6 +29,7 @@ import { aplicarMigration021BotSetorApelidoCme } from "./migrations/021_bot_seto
 import { aplicarMigration022BotConversa } from "./migrations/022_bot_conversa";
 import { aplicarMigration023RelatorioVencidos } from "./migrations/023_relatorio_vencidos";
 import { aplicarMigration024OsHistorico } from "./migrations/024_os_historico";
+import { aplicarMigration025WhatsappWebhook } from "./migrations/025_whatsapp_webhook";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -286,6 +287,8 @@ function migrate(db: Database.Database) {
   aplicarMigration023RelatorioVencidos(db);
   // 024: histórico próprio de OS (36 meses). Só cria tabelas; a carga é feita pelo relatório.
   aplicarMigration024OsHistorico(db);
+  // 025: idempotência do webhook do WhatsApp (só wamid e horário).
+  aplicarMigration025WhatsappWebhook(db);
 }
 
 /** Fecha o singleton — só para testes isolados. */

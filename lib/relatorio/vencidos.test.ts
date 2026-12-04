@@ -726,4 +726,107 @@ test("o tick do agendador do PBI dispara na terça 09:00 BRT e não repete o slo
   assert.equal(linhasEnvio().length, 1);
   assert.equal(linhasEnvio()[0]?.telefone_mascarado, "***-****-1234");
 });
+test("modelo: envia o modelo primeiro com o resumo e depois as partes em texto", async () => {
+  gravarCenario();
+  ligarEnvio();
+  process.env.RELATORIO_VENCIDOS_MODELO = "relatorio_vencidos_semanal";
+  const ordem: Array<{ tipo: string; corpo: unknown }> = [];
+  __setFetchWhatsAppParaTestes(async (_url, init) => {
+    const corpo = JSON.parse(String(init?.body)) as { type: string };
+    ordem.push({ tipo: corpo.type, corpo });
+    return new Response("{}", { status: 200 });
+  });
+  const resultado = await executarRelatorioVencidos({ agora: TERCA_09_BRT });
+  assert.equal(resultado.enviou, true);
+  assert.equal(ordem[0]?.tipo, "template");
+  assert.deepEqual(ordem[0]?.corpo, {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: digitosDestino(DESTINO),
+    type: "template",
+    template: {
+      name: "relatorio_vencidos_semanal",
+      language: { code: "pt_BR" },
+      components: [{ type: "body", parameters: [{ type: "text", text: "3 manutenções vencidas — semana de 01/12" }] }],
+    },
+  });
+  assert.ok(ordem.length >= 2);
+  for (const item of ordem.slice(1)) assert.equal(item.tipo, "text");
+  assert.equal(linhasEnvio()[0]?.status, "enviado");
+  assert.equal(linhasEnvio()[0]?.erro, null);
+});
+
+test("modelo: idioma vem de RELATORIO_VENCIDOS_MODELO_IDIOMA", async () => {
+  gravarCenario();
+  ligarEnvio();
+  process.env.RELATORIO_VENCIDOS_MODELO = "relatorio_vencidos_semanal";
+  process.env.RELATORIO_VENCIDOS_MODELO_IDIOMA = "en_US";
+  const idiomas: string[] = [];
+  __setFetchWhatsAppParaTestes(async (_url, init) => {
+    const corpo = JSON.parse(String(init?.body)) as { type: string; template?: { language: { code: string } } };
+    if (corpo.type === "template") idiomas.push(corpo.template?.language.code ?? "");
+    return new Response("{}", { status: 200 });
+  });
+  await executarRelatorioVencidos({ agora: TERCA_09_BRT });
+  assert.deepEqual(idiomas, ["en_US"]);
+});
+
+test("modelo: texto recusado depois do modelo fica na auditoria e não tenta de novo", async () => {
+  gravarCenario();
+  ligarEnvio();
+  process.env.RELATORIO_VENCIDOS_MODELO = "relatorio_vencidos_semanal";
+  const tipos: string[] = [];
+  __setFetchWhatsAppParaTestes(async (_url, init) => {
+    const corpo = JSON.parse(String(init?.body)) as { type: string };
+    tipos.push(corpo.type);
+    if (corpo.type === "text") {
+      return new Response(JSON.stringify({ error: { code: 131047 } }), { status: 400 });
+    }
+    return new Response("{}", { status: 200 });
+  });
+  const primeira = await executarRelatorioVencidos({ agora: TERCA_09_BRT });
+  assert.equal(primeira.enviou, true);
+  assert.deepEqual(tipos, ["template", "text"]);
+  const linha = linhasEnvio()[0];
+  assert.equal(linha?.status, "enviado");
+  assert.match(linha?.erro ?? "", /texto recusado após o modelo/);
+  assert.equal(linha?.partes, 0);
+
+  const segunda = await executarRelatorioVencidos({ agora: TERCA_09_BRT });
+  assert.equal(segunda.enviou, false);
+  if (!segunda.enviou) assert.equal(segunda.motivo, "slot_ocupado");
+  assert.deepEqual(tipos, ["template", "text"]);
+});
+
+test("modelo recusado: slot em erro, sem texto, e pode tentar de novo até o teto", async () => {
+  gravarCenario();
+  ligarEnvio();
+  process.env.RELATORIO_VENCIDOS_MODELO = "relatorio_vencidos_semanal";
+  const tipos: string[] = [];
+  __setFetchWhatsAppParaTestes(async (_url, init) => {
+    const corpo = JSON.parse(String(init?.body)) as { type: string };
+    tipos.push(corpo.type);
+    return new Response("{}", { status: 400 });
+  });
+  const resultado = await executarRelatorioVencidos({ agora: TERCA_09_BRT });
+  assert.equal(resultado.enviou, false);
+  assert.deepEqual(tipos, ["template"]);
+  assert.equal(linhasEnvio()[0]?.status, "erro");
+  assert.match(linhasEnvio()[0]?.erro ?? "", /^modelo: /);
+});
+
+test("sem modelo configurado: só texto, como antes", async () => {
+  gravarCenario();
+  ligarEnvio();
+  delete process.env.RELATORIO_VENCIDOS_MODELO;
+  const tipos: string[] = [];
+  __setFetchWhatsAppParaTestes(async (_url, init) => {
+    tipos.push((JSON.parse(String(init?.body)) as { type: string }).type);
+    return new Response("{}", { status: 200 });
+  });
+  const resultado = await executarRelatorioVencidos({ agora: TERCA_09_BRT });
+  assert.equal(resultado.enviou, true);
+  assert.deepEqual(tipos, ["text"]);
+});
+
 });
