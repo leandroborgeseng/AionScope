@@ -27,6 +27,7 @@ import { aplicarMigration019BotSetorApelido } from "./migrations/019_bot_setor_a
 import { aplicarMigration020PainelSessaoRevogacao } from "./migrations/020_painel_sessao_revogacao";
 import { aplicarMigration021BotSetorApelidoCme } from "./migrations/021_bot_setor_apelido_cme";
 import { aplicarMigration022BotConversa } from "./migrations/022_bot_conversa";
+import { aplicarMigration023RelatorioVencidos } from "./migrations/023_relatorio_vencidos";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -280,6 +281,8 @@ function migrate(db: Database.Database) {
   aplicarMigration021BotSetorApelidoCme(db);
   // 022: histórico da conversa do bot. Só cria tabela e índice; a limpeza é em runtime.
   aplicarMigration022BotConversa(db);
+  // 023: trava e auditoria do relatório semanal.
+  aplicarMigration023RelatorioVencidos(db);
 }
 
 /** Fecha o singleton — só para testes isolados. */

@@ -6,6 +6,7 @@
  * Limite de MAX_CACHE_ROWS cópias: acima disso sai a de outro período acessada há mais tempo (padrões nunca).
  * Roda no processo Node de longa duração (Railway, App Sleeping desligado), iniciado por instrumentation.ts.
  * Uma busca por vez: o ciclo é serial e não se sobrepõe.
+ * No mesmo ciclo entra o relatório semanal de vencidos (terça, 09:00 America/Sao_Paulo).
  */
 import type { PbiResource } from "./catalog";
 import { MIN_MS, OTHER_PERIOD_ACCESS_MS, SCHEDULED_RESOURCES, cachePolicy } from "./cache-policy";
@@ -29,7 +30,7 @@ export const SCHEDULER_TICK_MS = MIN_MS;
 let running = false;
 
 /** Um ciclo: renova, uma por vez, as consultas cuja última renovação/tentativa passou do intervalo do recurso. */
-export async function runSchedulerTick(): Promise<string[]> {
+export async function runSchedulerTick(agora = new Date()): Promise<string[]> {
   if (running) return [];
   running = true;
   const refreshed: string[] = [];
@@ -39,6 +40,12 @@ export async function runSchedulerTick(): Promise<string[]> {
       limparConversasSeDiaNovo();
     } catch {
       console.error("[bot-conversa] limpeza falhou");
+    }
+    try {
+      const { dispararRelatorioVencidos } = await import("@/lib/relatorio/vencidos-envio");
+      await dispararRelatorioVencidos(agora);
+    } catch (err) {
+      console.error("[relatorio-vencidos] falhou", err instanceof Error ? err.message : err);
     }
     const scheduled = new Set<string>(SCHEDULED_RESOURCES);
     const alvos = new Map<string, { resource: PbiResource; qs: string }>();

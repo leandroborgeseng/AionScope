@@ -47,6 +47,15 @@ export function normalizarTelefone(entrada: unknown): string | null {
   return `+55${ddd}${assinante}`;
 }
 
+/** Celular com DDI 55, DDD válido e nono dígito. Não aceita fixo nem número sem o 55. */
+export function ehCelularBrasil(entrada: string) {
+  const digitos = entrada.replace(/\D/g, "");
+  if (digitos.length !== 13 || !digitos.startsWith("55")) return false;
+  const ddd = digitos.slice(2, 4);
+  const assinante = digitos.slice(4);
+  return DDD_VALIDOS.has(ddd) && assinante.startsWith("9");
+}
+
 /** Máscara de listagem: +55 11 •••••-0001. Nunca devolve o miolo do número. */
 export function mascararTelefone(e164: string): string {
   const digitos = e164.replace(/\D/g, "");
