@@ -301,7 +301,7 @@ export function SlaCriticidadeCard({
               <span className="font-mono text-xs">{SLA_CRITICIDADE_CAMPOS.join(", ")}</span>
             </OrigemCampo>
             <OrigemCampo label="Recorte e horas úteis">
-              {notaRecorte}. {BUSINESS_HOURS_LABEL}. Feriados nacionais automáticos: evolução (hoje só via EC_FERIADOS).
+              {notaRecorte}. {BUSINESS_HOURS_LABEL}. Feriados nacionais, de SP e de Franca são automáticos; EC_FERIADOS soma datas extras.
             </OrigemCampo>
             <OrigemCampo label="Quantidade bruta / após filtro" valueClassName="mt-1 text-sm font-semibold tabular-nums">
               {bruta} brutas · {dados.aposCorretiva.length} corretivas médicas · {dados.noIntervalo.length} no

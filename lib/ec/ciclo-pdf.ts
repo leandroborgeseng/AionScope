@@ -14,13 +14,15 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
-import { ROTULO_JANELA_OS } from "@/lib/ec/ciclo-os";
+import { rotuloJanelaOs } from "@/lib/ec/ciclo-os";
+import { contagemPt } from "@/lib/ec/texto";
 import {
   CORES_CICLO,
   montarDocumentoCiclo,
   formatoMoedaCurto,
   pctParque,
   type GrupoSetorCiclo,
+  textoContagemOs,
   textoOs3Anos,
   type DocumentoCiclo,
   type FiltroCiclo,
@@ -124,7 +126,8 @@ function desenharBarras(
   doc.y = y + altura;
 }
 
-function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorCiclo[]) {
+function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorCiclo[], janelaOsMeses: number) {
+  const rotuloOs = rotuloJanelaOs(janelaOsMeses);
   doc.addPage();
   doc.x = MARGEM_X;
   doc.y = TOPO;
@@ -134,7 +137,7 @@ function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorC
   doc.font("Outfit").fontSize(9).fillColor(CORES_CICLO.texto2);
   textoLinha(
     doc,
-    `Agrupados por setor, com subtotais. OS dos últimos ${ROTULO_JANELA_OS} (limite da API de OS) só nos substituíveis; "—" = sem contagem.`,
+    `Agrupados por setor, com subtotais. OS dos últimos ${rotuloOs} (${janelaOsMeses > 24 ? "API + histórico guardado pelo AionScope" : "limite da API de OS"}) só nos substituíveis; "—" = sem contagem.`,
     MARGEM_X,
     doc.y,
     larguraUtil(doc),
@@ -142,7 +145,7 @@ function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorC
   doc.y += 16;
 
   const colunas = [36, 42, 268, 78, 70, 78, 150];
-  const cabecalhos = ["Marco", "Ano", "Equipamento", "Tag", "Data", "Valor", `OS ${ROTULO_JANELA_OS}`];
+  const cabecalhos = ["Marco", "Ano", "Equipamento", "Tag", "Data", "Valor", `OS ${rotuloOs}`];
   const desenharCabeca = () => {
     garantir(doc, 28);
     const y = doc.y;
@@ -182,7 +185,7 @@ function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorC
     doc.rect(MARGEM_X, yg, larguraUtil(doc), 16).fill(CORES_CICLO.azul);
     doc.restore();
     doc.font("Outfit-Bold").fontSize(9).fillColor(CORES_CICLO.branco);
-    textoLinha(doc, `${grupo.setor} · ${grupo.subtotal.equipamentos} equipamento(s)`, MARGEM_X + 4, yg + 4, larguraUtil(doc) - 8);
+    textoLinha(doc, `${grupo.setor} · ${contagemPt(grupo.subtotal.equipamentos, "equipamento", "equipamentos")}`, MARGEM_X + 4, yg + 4, larguraUtil(doc) - 8);
     doc.y = yg + 18;
     desenharCabeca();
 
@@ -198,14 +201,14 @@ function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorC
         x += colunas[indice] ?? 40;
       });
       doc.y = y + 12;
-      const frase = item.substituivel ? textoOs3Anos(item.os3Anos) : null;
+      const frase = item.substituivel ? textoOs3Anos(item.os3Anos, janelaOsMeses) : null;
       if (frase) {
         doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.azul);
         textoLinha(doc, frase, MARGEM_X, doc.y, larguraUtil(doc));
         doc.y += 12;
       } else if (item.substituivel) {
         doc.font("Outfit").fontSize(7).fillColor(CORES_CICLO.alerta);
-        textoLinha(doc, `OS ${ROTULO_JANELA_OS}: histórico indisponível`, MARGEM_X, doc.y, larguraUtil(doc));
+        textoLinha(doc, `OS ${rotuloOs}: histórico indisponível`, MARGEM_X, doc.y, larguraUtil(doc));
         doc.y += 12;
       }
     }
@@ -219,7 +222,7 @@ function desenharTabelaEquipamentos(doc: PDFKit.PDFDocument, grupos: GrupoSetorC
     doc.font("Outfit-Bold").fontSize(8).fillColor(CORES_CICLO.texto);
     const os = sub.os;
     const osTexto = sub.substituiveis
-      ? `OS ${ROTULO_JANELA_OS} (${sub.substituiveis} substituíveis): ${os.total} · ${os.corretivas} corretivas · ${os.preventivas} preventivas · ${os.calibracoes} calibração · ${os.segurancaEletrica} seg. elétrica${sub.semHistorico ? ` · ${sub.semHistorico} sem histórico` : ""}`
+      ? `OS ${rotuloOs} (${contagemPt(sub.substituiveis, "substituível", "substituíveis")}): ${textoContagemOs(os)}${sub.semHistorico ? ` · ${sub.semHistorico} sem histórico` : ""}`
       : "Sem substituíveis";
     textoLinha(
       doc,
@@ -328,7 +331,7 @@ function desenharConsolidado(doc: PDFKit.PDFDocument, documento: DocumentoCiclo)
     doc.font("Outfit").fontSize(8).fillColor(CORES_CICLO.texto2);
     textoLinha(doc, item.valorSubstituicao, MARGEM_X + 470, doc.y, 120, { align: "right" });
     doc.y += 12;
-    const os = item.substituivel ? textoOs3Anos(item.os3Anos) : null;
+    const os = item.substituivel ? textoOs3Anos(item.os3Anos, documento.janelaOsMeses) : null;
     if (os) {
       doc.font("Outfit").fontSize(8).fillColor(CORES_CICLO.azul);
       textoLinha(doc, os, MARGEM_X, doc.y, larguraUtil(doc));
@@ -394,7 +397,7 @@ export async function renderizarPdfCiclo(entrada: {
   doc.registerFont("Outfit-Bold", fonte("Outfit-Bold.ttf"));
   try {
     desenharConsolidado(doc, documento);
-    desenharTabelaEquipamentos(doc, documento.grupos);
+    desenharTabelaEquipamentos(doc, documento.grupos, documento.janelaOsMeses);
     carimbar(doc, documento);
     doc.end();
   } catch (erro) {

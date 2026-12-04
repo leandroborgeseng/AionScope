@@ -12,6 +12,7 @@ import {
   contarOsPorTag,
   equipamentoSubstituivel,
   inicioJanelaOs,
+  rotuloJanelaOs,
 } from "@/lib/ec/ciclo-os";
 import { agoraFixtureSala, dadosFixtureSala } from "@/lib/ec/fixture-sala-drilldown";
 import { montarSnapshotDeDados, parametrosOsCiclo } from "@/lib/ec/montar-snapshot";
@@ -176,4 +177,41 @@ test("formato real da API: tag HSJ-xxxxx e Abertura dd/MM/yyyy HH:mm contam > 0 
   );
   assert.deepEqual(mapa.get("HSJ-00249"), { total: 4, corretivas: 2, preventivas: 1, calibracoes: 0, segurancaEletrica: 1 });
   assert.ok((contagemDoEquipamento("hsj-00249", true, mapa)?.total ?? 0) > 0);
+});
+
+test("texto da contagem: singular com 1, plural nos demais, em todos os rótulos", async () => {
+  const { textoOs3Anos } = await import("@/lib/ec/ciclo-visao");
+  const um = textoOs3Anos({ total: 3, corretivas: 1, preventivas: 1, calibracoes: 1, segurancaEletrica: 0 });
+  assert.equal(um, "OS 24 meses: 3 · 1 corretiva · 1 preventiva · 1 calibração · 0 seg. elétrica");
+  const varios = textoOs3Anos({ total: 6, corretivas: 2, preventivas: 0, calibracoes: 3, segurancaEletrica: 1 }, 30);
+  assert.equal(varios, "OS 30 meses: 6 · 2 corretivas · 0 preventivas · 3 calibrações · 1 seg. elétrica");
+  assert.equal(textoOs3Anos(null), null);
+});
+
+test("contagemPt e rotuloJanelaOs", async () => {
+  const { contagemPt } = await import("@/lib/ec/texto");
+  assert.equal(contagemPt(1, "substituível", "substituíveis"), "1 substituível");
+  assert.equal(contagemPt(0, "substituível", "substituíveis"), "0 substituíveis");
+  assert.equal(contagemPt(2, "substituível", "substituíveis"), "2 substituíveis");
+  assert.equal(rotuloJanelaOs(), "24 meses");
+  assert.equal(rotuloJanelaOs(36), "36 meses");
+  assert.equal(rotuloJanelaOs(Number.NaN), "24 meses");
+});
+
+test("o snapshot expõe a janela de OS (24 padrão, 36 quando informada)", () => {
+  const dir = mkdtempSync(path.join(nodeOs.tmpdir(), "ciclo-os-j-"));
+  const anterior = process.env.DATABASE_PATH;
+  process.env.DATABASE_PATH = path.join(dir, "t.sqlite");
+  closeDbForTests();
+  try {
+    const dados = dadosFixtureSala();
+    assert.equal(montarSnapshotDeDados(dados, agoraFixtureSala()).ciclo.janelaOsMeses, 24);
+    dados.janelaOsMeses = 36;
+    assert.equal(montarSnapshotDeDados(dados, agoraFixtureSala()).ciclo.janelaOsMeses, 36);
+  } finally {
+    closeDbForTests();
+    if (anterior === undefined) delete process.env.DATABASE_PATH;
+    else process.env.DATABASE_PATH = anterior;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

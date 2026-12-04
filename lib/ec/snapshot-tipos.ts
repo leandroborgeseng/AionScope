@@ -226,6 +226,8 @@ export type SalaSnapshot = {
     };
   };
   ciclo: {
+    /** Meses de OS contados nos substituíveis: 24 (API) até 36 (API + histórico guardado). */
+    janelaOsMeses?: number;
     trilha: Array<{ etapa: string; quantidade: number | null }>;
     histograma: Array<{ faixa: string; emVida: number; alem: number }>;
     /**

@@ -2,6 +2,7 @@ import {
   diffHorasUteis,
   diffHorasUteisMs,
   horarioUtilConfig,
+  isDiaUtil,
   type HorarioUtilConfig,
 } from "@/lib/ec/horario-util";
 import { TIMEZONE } from "./dates";
@@ -13,13 +14,15 @@ function configAtual(): HorarioUtilConfig {
   return horarioUtilConfig();
 }
 
-export const BUSINESS_DAY_START_HOUR = Number(process.env.EC_HORA_INICIO ?? 7) || 7;
-export const BUSINESS_DAY_END_HOUR = Number(process.env.EC_HORA_FIM ?? 17) || 17;
+export const BUSINESS_DAY_START_HOUR = horarioUtilConfig().inicio;
+export const BUSINESS_DAY_END_HOUR = horarioUtilConfig().fim;
 
 export function businessHoursLabel(config: HorarioUtilConfig = configAtual()) {
   const feriados = config.feriados.size
     ? ` · ${config.feriados.size} feriado(s) configurado(s)`
-    : " · feriados via EC_FERIADOS ou /sala/registros";
+    : config.automaticos
+      ? " · feriados nacionais, SP e Franca automáticos (+ EC_FERIADOS)"
+      : " · feriados via EC_FERIADOS ou /sala/registros";
   return `horas úteis ${config.inicio}h–${config.fim}h seg–sex (America/Sao_Paulo)${feriados}`;
 }
 
@@ -31,10 +34,7 @@ function startOfCalendarDay(d: Date) {
 }
 
 function businessWindowOn(day: Date, config: HorarioUtilConfig): { start: Date; end: Date } | null {
-  const dow = day.getDay();
-  if (dow === 0 || dow === 6) return null;
-  const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-  if (config.feriados.has(iso)) return null;
+  if (!isDiaUtil(day, config)) return null;
   return {
     start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), config.inicio, 0, 0, 0),
     end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), config.fim, 0, 0, 0),

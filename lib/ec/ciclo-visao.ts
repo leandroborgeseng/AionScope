@@ -2,8 +2,8 @@
  * Visão do Ciclo de vida compartilhada pela tela e pelo PDF.
  * Os números saem dos buckets do snapshot (mesma carga da TV).
  */
-import { ROTULO_JANELA_OS, type ContagemOs3Anos } from "@/lib/ec/ciclo-os";
-import { parseMoeda, semAcento } from "@/lib/ec/texto";
+import { rotuloJanelaOs, type ContagemOs3Anos } from "@/lib/ec/ciclo-os";
+import { contagemPt, parseMoeda, semAcento } from "@/lib/ec/texto";
 import type { CicloPrevisaoAno, SalaSnapshot } from "@/lib/ec/snapshot-tipos";
 
 /** Cores da Sala (docs/design/sala/tokens.css), as mesmas da tela. */
@@ -58,6 +58,8 @@ export type DocumentoCiclo = {
   anoRotulo: string;
   geradoEm: string;
   usuario: string;
+  /** Janela de OS em meses (24 até o histórico próprio cobrir 36). */
+  janelaOsMeses: number;
   /** Linha de PDF_TITULAR, ou null se a env está ausente/vazia. */
   titular: string | null;
   resumo: {
@@ -155,9 +157,19 @@ export function opcoesFiltroCiclo(ciclo: SalaSnapshot["ciclo"]) {
   };
 }
 
-export function textoOs3Anos(contagem: ContagemOs3Anos | null | undefined) {
+export function textoContagemOs(contagem: ContagemOs3Anos) {
+  return [
+    String(contagem.total),
+    contagemPt(contagem.corretivas, "corretiva", "corretivas"),
+    contagemPt(contagem.preventivas, "preventiva", "preventivas"),
+    contagemPt(contagem.calibracoes, "calibração", "calibrações"),
+    `${contagem.segurancaEletrica} seg. elétrica`,
+  ].join(" · ");
+}
+
+export function textoOs3Anos(contagem: ContagemOs3Anos | null | undefined, janelaMeses?: number | null) {
   if (!contagem) return null;
-  return `OS ${ROTULO_JANELA_OS}: ${contagem.total} · ${contagem.corretivas} corretivas · ${contagem.preventivas} preventivas · ${contagem.calibracoes} calibração · ${contagem.segurancaEletrica} seg. elétrica`;
+  return `OS ${rotuloJanelaOs(janelaMeses)}: ${textoContagemOs(contagem)}`;
 }
 
 function bucketFiltrado(bucket: CicloPrevisaoAno, filtro: FiltroCiclo, aplicarAno: boolean): CicloPrevisaoAno {
@@ -257,6 +269,7 @@ export function montarDocumentoCiclo(entrada: {
     anoRotulo: entrada.filtro.ano || "Todos",
     geradoEm: formatarGeracao(entrada.agora),
     usuario: entrada.usuario.trim() || "sessão",
+    janelaOsMeses: entrada.ciclo.janelaOsMeses ?? 24,
     titular: entrada.titular,
     resumo: {
       valorParque: entrada.ciclo.valorSubstituicaoParque,

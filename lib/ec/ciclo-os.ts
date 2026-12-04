@@ -13,6 +13,14 @@ import { parseMoeda, semAcento } from "@/lib/ec/texto";
 
 export const JANELA_OS_MESES = 24;
 export const ROTULO_JANELA_OS = "24 meses";
+/** Teto do relatório: 36 meses (3 anos), quando o histórico próprio cobre. */
+export const JANELA_OS_MESES_MAX = 36;
+
+/** "24 meses", "30 meses", "36 meses"; valor inválido cai em 24. */
+export function rotuloJanelaOs(meses: number | null | undefined = JANELA_OS_MESES) {
+  const n = Number.isFinite(meses) && (meses as number) >= 1 ? Math.floor(meses as number) : JANELA_OS_MESES;
+  return `${n} ${n === 1 ? "mês" : "meses"}`;
+}
 
 export type ContagemOs3Anos = {
   total: number;
@@ -42,14 +50,14 @@ export function equipamentoSubstituivel(valorDeSubstituicao: string | null | und
 }
 
 /** Início inclusive da janela móvel de 24 meses (mesmo horário de parede). */
-export function inicioJanelaOs(agora: Date) {
+export function inicioJanelaOs(agora: Date, meses: number = JANELA_OS_MESES) {
   const limite = new Date(agora.getTime());
-  limite.setMonth(limite.getMonth() - JANELA_OS_MESES);
+  limite.setMonth(limite.getMonth() - meses);
   return limite;
 }
 
-export function aberturaNaJanelaOs(abertura: Date, agora: Date) {
-  const limite = inicioJanelaOs(agora);
+export function aberturaNaJanelaOs(abertura: Date, agora: Date, meses: number = JANELA_OS_MESES) {
+  const limite = inicioJanelaOs(agora, meses);
   return abertura.getTime() >= limite.getTime() && abertura.getTime() <= agora.getTime();
 }
 
@@ -71,13 +79,13 @@ export function chaveTagCiclo(tag: string | null | undefined) {
 }
 
 /** Conta OS geradas (pela Abertura) na janela. Canceladas entram: foram geradas. */
-export function contarOsPorTag(lista: readonly OsParaContagem[], agora: Date) {
+export function contarOsPorTag(lista: readonly OsParaContagem[], agora: Date, meses: number = JANELA_OS_MESES) {
   const mapa = new Map<string, ContagemOs3Anos>();
   for (const os of lista) {
     const tag = chaveTagCiclo(os.Tag);
     if (!tag) continue;
     const abertura = parsePbiDate(os.Abertura);
-    if (!abertura || !aberturaNaJanelaOs(abertura, agora)) continue;
+    if (!abertura || !aberturaNaJanelaOs(abertura, agora, meses)) continue;
     const atual = mapa.get(tag) ?? contagemVazia();
     atual.total += 1;
     const classe = classeOsCiclo(os);
