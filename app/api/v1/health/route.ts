@@ -7,10 +7,28 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** SHA curto do commit em execução (Railway injeta RAILWAY_GIT_COMMIT_SHA). */
+/**
+ * SHA curto do commit em execução.
+ * Tenta múltiplas variáveis de ambiente injetadas pelas plataformas:
+ * 1. RAILWAY_GIT_COMMIT_SHA (Railway)
+ * 2. SOURCE_COMMIT (Coolify)
+ * 3. COMMIT_SHA (genérico)
+ */
 function commitAtual(): string | null {
-  const sha = (process.env.RAILWAY_GIT_COMMIT_SHA ?? "").trim();
-  return /^[0-9a-f]{7,40}$/i.test(sha) ? sha.slice(0, 7) : null;
+  const variaveis = [
+    process.env.RAILWAY_GIT_COMMIT_SHA,
+    process.env.SOURCE_COMMIT,
+    process.env.COMMIT_SHA,
+  ];
+
+  for (const sha of variaveis) {
+    const limpo = (sha ?? "").trim();
+    if (/^[0-9a-f]{7,40}$/i.test(limpo)) {
+      return limpo.slice(0, 7);
+    }
+  }
+
+  return null;
 }
 
 /**
