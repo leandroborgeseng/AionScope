@@ -240,6 +240,24 @@ export function TvTreinamentos({
                 </button>
               );
             })}
+            <a
+              className="sala-tv-treinamentos-btn-lista sala-tv-treinamentos-btn-protocolo"
+              href="/api/treinamentos/protocolos/bbraun-infusomat-compactplus"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FileText size={32} strokeWidth={2.2} aria-hidden />
+              <span>
+                <strong>Protocolos TSC B. Braun – Infusomat compactplus (PDF)</strong>
+                <small>
+                  {evidencias && !podeAbrir
+                    ? evidencias.sessao
+                      ? "desbloqueie com token"
+                      : "requer login de admin"
+                    : "abre em nova aba"}
+                </small>
+              </span>
+            </a>
           </div>
           <div className="sala-tv-treinamentos-resumo-positivo">
             <CheckCircle2 size={22} strokeWidth={2.4} aria-hidden />
