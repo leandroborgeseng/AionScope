@@ -1,37 +1,10 @@
 import { parseBrNumber } from "./dates";
-import { formatBRL } from "./indicators";
 import { linkedToMedicalPark } from "./medical";
 import type { OsAnaliticoItem } from "./types";
 import {
   osFechamentoDate,
   type RollingYearRange,
 } from "./volume-ec";
-
-export const GASTO_REPARO_CAMPOS = [
-  "Custo",
-  "Fechamento",
-  "DataDaSolucao",
-  "TipoDeManutencao",
-  "Tag",
-  "Equipamento",
-  "OS",
-] as const;
-
-export const GASTO_REPARO_INCLUIR = [
-  "CORRETIVA (inclui “A - CORRETIVA ENGENHARIA CLÍNICA”)",
-  "ASSISTÊNCIA TÉCNICA",
-  "A - INSTRUMENTAL / man. externa de instrumentais",
-  "A - MAN. EXTERNA ENGENHARIA CLÍNICA",
-] as const;
-
-export const GASTO_REPARO_EXCLUIR = [
-  "M - (predial / hotelaria)",
-  "O - (obras)",
-  "calibração",
-  "TSE / segurança elétrica",
-  "preventiva",
-  "movimentação, compra, instalação, recebimento, treinamento, baixa, obsoleto",
-] as const;
 
 export type GastoReparoCategoria = "corretiva" | "outro";
 
@@ -241,12 +214,4 @@ export function buildGastoReparo(
 
 export function gastoReparoDoMes(rows: GastoReparoRow[], year: number, month: number) {
   return rows.filter((item) => inMonth(item.fechamento, year, month));
-}
-
-export function gastoReparoComCusto(rows: GastoReparoRow[]) {
-  return rows.filter((item) => item.custoNum > 0);
-}
-
-export function rotuloCustoOs(custo: number) {
-  return formatBRL(custo);
 }

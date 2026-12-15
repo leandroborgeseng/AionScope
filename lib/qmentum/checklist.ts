@@ -79,7 +79,7 @@ export const QMENTUM_CHECKLIST: QmentumChecklistItem[] = [
     status: "Parcial",
     auditoriaOlha: "Meta por crítico / semicrítico / não crítico (horas úteis) até o 1º atendimento.",
     appMostra:
-      "Novo: % 1º atendimento no prazo por criticidade do parque (horas úteis). Mantém o indicador por Prioridade da OS.",
+      "% 1º atendimento no prazo por criticidade do parque (horas úteis).",
     href: "/indicadores/sla-criticidade",
     linkLabel: "Abrir SLA por criticidade",
   },

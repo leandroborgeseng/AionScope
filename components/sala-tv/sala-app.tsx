@@ -16,6 +16,7 @@ import {
   Replace,
 } from "lucide-react";
 import {
+  TELAS_MENU_SALA,
   TELAS_SALA,
   type LinhaDrill,
   type LinhaDrillEquip,
@@ -147,7 +148,7 @@ function Cabecalho({
       ) : null}
       {ocultarMenu ? null : (
         <nav className="sala-pills" aria-label="Telas">
-          {TELAS_SALA.map((item) => (
+          {TELAS_MENU_SALA.map((item) => (
             <a key={item.id} className={item.id === tela ? "sala-pill ativa" : "sala-pill"} href={`/sala/${item.id}`}>
               {item.label}
             </a>

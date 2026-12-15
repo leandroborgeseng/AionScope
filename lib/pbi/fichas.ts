@@ -9,11 +9,8 @@ export type FichaIndicadorId =
   | "oficina-calibracao-abertas-fechadas"
   | "oficina-seguranca-eletrica-abertas-fechadas"
   | "oficinas-plano-abertas-fechadas"
-  | "gasto-reparo-medicos"
   | "manutencoes-planejadas-executadas"
   | "custo-manutencao-parque"
-  | "corretivas-por-prioridade"
-  | "sla-primeiro-atendimento"
   | "sla-criticidade"
   | "gap-preventiva"
   | "motivos-corretivas";
@@ -179,21 +176,6 @@ export const FICHAS: Record<FichaIndicadorId, FichaIndicador> = {
       "Effort GlobalThings — listagem_analitica_das_os. Filtro local por união das três oficinas (equals). Ano civil vigente (America/Sao_Paulo): 1º jan → 31 dez. Não filtra por Tag médica nem por tipo de manutenção.",
     periodicidade: "Mensal",
   },
-  "gasto-reparo-medicos": {
-    id: "gasto-reparo-medicos",
-    nomeDoIndicador: "Gasto mensal com reparo de equipamentos médicos",
-    ...BASE,
-    finalidadeDoIndicador:
-      "Acompanhar o custo das OS de reparo (corretiva, assistência técnica, man. externa / instrumental) de equipamentos médicos fechadas no mês, para gestão orçamentária da oficina.",
-    meta: "Monitoramento (sem meta percentual nesta ficha)",
-    referenciaDaMeta:
-      "Derivado do molde de custo da planilha IndicadoresEC-definicao.xlsx, restrito a reparos de eq. médicos. Meta percentual do parque permanece no indicador de custo total de manutenção.",
-    formula:
-      "Gasto do mês = soma do campo Custo das OS que: (1) têm Tag no índice de equipamentos médicos; (2) são tipo de reparo (corretiva / assistência / instrumental / man. externa — exclui calibração, TSE, preventiva); (3) têm Fechamento ou DataDaSolucao no mês. Média mensal = gasto total do período ÷ número de meses do gráfico.",
-    coletaDeDados:
-      "Effort GlobalThings — API listagem_analitica_das_os (Custo, Fechamento, DataDaSolucao, TipoDeManutencao, Tag) + índice médico via API de equipamentos. OS sem tag médica, sem data de fechamento ou fora do tipo reparo não entram. Intervalo rolante de 12 meses.",
-    periodicidade: "Mensal",
-  },
   "manutencoes-planejadas-executadas": {
     id: "manutencoes-planejadas-executadas",
     nomeDoIndicador: "% Manutenções Planejadas x Realizadas (DESATIVADO)",
@@ -223,36 +205,6 @@ export const FICHAS: Record<FichaIndicadorId, FichaIndicador> = {
       "(Σ jan..mês [contratos de Manutenção vigentes ≥ 1 dia no mês + custo das OS de reparo de eq. médicos fechadas no mês]) / Valor de substituição do parque × 100. Acumulado zera em janeiro.",
     coletaDeDados:
       "Numerador: cadastro próprio de contratos do AionScope (/api/cadastros/contratos), só tipo Manutenção (Locação fora); valor mensal cheio se vigente em ≥ 1 dia do mês (BRT, fim inclusivo); inativado conta até o mês de inativado_em; inativado sem data não conta. + OS analítica no recorte de gasto-reparo médico (mês do fechamento). Denominador: soma ValorDeSubstituicao de TODOS os equipamentos (incluirCustoSubstituicao=true), persistido. Sem parque/avulsos: sem resultado. Ano civil.",
-    periodicidade: "Mensal",
-  },
-  "corretivas-por-prioridade": {
-    id: "corretivas-por-prioridade",
-    nomeDoIndicador: "Corretivas por prioridade",
-    ...BASE,
-    finalidadeDoIndicador:
-      "Acompanhar o volume e a mistura de OS corretivas de equipamentos médicos por Prioridade (Alta / Média / Baixa / Sem prioridade), mês a mês, sem julgamento de prazo.",
-    meta: "Acompanhar distribuição (sem meta percentual de prazo neste indicador)",
-    referenciaDaMeta:
-      "Indicador de volume/distribuição. O cumprimento de prazo do 1º atendimento fica no indicador % 1º atendimento no prazo.",
-    formula:
-      "Contagem de OS corretivas (Tag médica) com Abertura no intervalo, agrupadas pela Prioridade da OS (texto Alta/Média/Baixa ou horas embutidas 2h/12h/72h; vazio → Sem prioridade). % da mistura = OS do grupo / total no período.",
-    coletaDeDados:
-      "Effort GlobalThings — API listagem_analitica_das_os. Recorte: isCorretiva(TipoDeManutencao) e Tag no índice de equipamentos médicos. Intervalo rolante de 12 meses (mês de Abertura). Não usa DataLimite, DataDoAtendimento nem Fechamento.",
-    periodicidade: "Mensal",
-  },
-  "sla-primeiro-atendimento": {
-    id: "sla-primeiro-atendimento",
-    nomeDoIndicador: "% 1º atendimento no prazo (por prioridade)",
-    ...BASE,
-    finalidadeDoIndicador:
-      "Monitorar o cumprimento do tempo até o primeiro atendimento corretivo (Qmentum), por Prioridade da OS — sem usar Fechamento/resolução como evento de prazo.",
-    meta: "A definir com a supervisão / Qmentum",
-    referenciaDaMeta:
-      "Qmentum — tempo de manutenção corretiva. Evento = DataDoAtendimento (1º atendimento). Meta operacional a validar na planilha oficial.",
-    formula:
-      "% no prazo = (OS com DataDoAtendimento ≤ limite / OS com DataDoAtendimento e limite calculável) × 100. Limite = DataLimiteDoAtendimento se preenchida; senão Abertura + horas da Prioridade (ALTA 2h, MÉDIA 12h, BAIXA 72h, ou horas explícitas). OS sem 1º atendimento ficam fora do denominador (KPI transparente). Fechamento e DataDaSolucao não entram na fórmula.",
-    coletaDeDados:
-      "Effort GlobalThings — API listagem_analitica_das_os. Recorte: isCorretiva + Tag médica. Intervalo rolante de 12 meses (mês de Abertura). Quebra por Prioridade da OS. Limitação: DataLimiteDoAtendimento costuma vir vazia — o fallback por Prioridade domina.",
     periodicidade: "Mensal",
   },
   "sla-criticidade": {

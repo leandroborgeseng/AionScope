@@ -16,7 +16,12 @@ import { linkedToMedicalPark } from "./medical";
 import { parsePbiDate } from "./dates";
 import type { EquipamentoItem, OsAnaliticoItem } from "./types";
 import type { RollingYearRange } from "./volume-ec";
-import type { SlaAtendimentoStatus } from "./sla-primeiro-atendimento";
+
+export type SlaAtendimentoStatus =
+  | "Dentro do prazo"
+  | "Fora do prazo"
+  | "Sem prazo calculável"
+  | "Sem 1º atendimento";
 
 export const SLA_CRITICIDADE_CAMPOS = [
   "Abertura",

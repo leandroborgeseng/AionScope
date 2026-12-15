@@ -26,6 +26,11 @@ export const TELAS_SALA: Array<{ id: TelaSala; label: string; rotulo: string; ti
   { id: "treinamentos", label: "Treinamentos", rotulo: "BOMBAS B. BRAUN", titulo: "Treinamentos" },
 ];
 
+/** Pílulas do cabeçalho da sala. Programadas e Indicadores continuam nas rotas e na rotação. */
+export const TELAS_MENU_SALA = TELAS_SALA.filter(
+  (item) => item.id !== "programadas" && item.id !== "indicadores",
+);
+
 export type FonteBloco = "api" | "manual" | "sem-dados";
 
 /** Bucket anual EOL/EOS no horizonte de 10 anos (TV + relatório de investimentos). */

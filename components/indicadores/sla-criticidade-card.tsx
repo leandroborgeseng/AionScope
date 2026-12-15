@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { SlaPrazoBarChart, SimpleBarChart } from "@/components/charts/charts";
 import {
@@ -38,9 +37,9 @@ import {
   regraMetasCriticidade,
   slaCriticidadeDoMes,
   type FaixaCriticidadeQmentum,
+  type SlaAtendimentoStatus,
   type SlaCriticidadeRow,
 } from "@/lib/pbi/sla-criticidade";
-import type { SlaAtendimentoStatus } from "@/lib/pbi/sla-primeiro-atendimento";
 import type { OsAnaliticoItem } from "@/lib/pbi/types";
 import { VOLUME_EC_PERIODO_API, VOLUME_EC_TIPO_API, type RollingYearRange } from "@/lib/pbi/volume-ec";
 
@@ -273,13 +272,6 @@ export function SlaCriticidadeCard({
             Mapeamento do parque: ALTA/CRÍTICO → Crítico ({META_HORAS_UTEIS_POR_FAIXA.Crítico}h); MÉDIA/SEMICRÍTICO →
             Semicrítico ({META_HORAS_UTEIS_POR_FAIXA.Semicrítico}h); BAIXA/NÃO CRÍTICO → Não crítico (
             {META_HORAS_UTEIS_POR_FAIXA["Não crítico"]}h).
-          </p>
-          <p>
-            Indicador por Prioridade da OS permanece em{" "}
-            <Link href="/indicadores/sla-primeiro-atendimento" className="font-medium text-aion-blue underline-offset-2 hover:underline">
-              % 1º atendimento no prazo
-            </Link>
-            .
           </p>
         </div>
       ),

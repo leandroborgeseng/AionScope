@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { INDICADORES_SALA, indicadoresNaSala } from "@/lib/indicadores/catalog";
+import { INDICADORES, INDICADORES_SALA, indicadoresNaSala } from "@/lib/indicadores/catalog";
 import { custoParqueDemo, clonesDemo } from "@/lib/indicadores/fixture-sala-indicadores";
 import {
   ariaLabelCard,
@@ -74,6 +74,23 @@ test("I12: status sempre com ícone e texto", () => {
 
 test("I4: href do card leva ao indicador com o mesmo período", () => {
   assert.equal(resumoCustoParque(custoParqueDemo()).href, "/indicadores/custo-manutencao-parque?ano=2026");
+});
+
+test("hub e sala não listam gasto de reparo, corretivas por prioridade nem SLA por prioridade", () => {
+  const hrefs = new Set<string>(INDICADORES.map((item) => item.href));
+  for (const href of [
+    "/indicadores/gasto-reparo-equipamentos-medicos",
+    "/indicadores/corretivas-por-prioridade",
+    "/indicadores/sla-primeiro-atendimento",
+  ]) {
+    assert.equal(hrefs.has(href), false, href);
+  }
+  assert.ok(hrefs.has("/indicadores/sla-criticidade"));
+  assert.ok(hrefs.has("/indicadores/custo-manutencao-parque"));
+  const sala = new Set(indicadoresNaSala().map((d) => d.href));
+  assert.equal(sala.has("/indicadores/gasto-reparo-equipamentos-medicos"), false);
+  assert.equal(sala.has("/indicadores/corretivas-por-prioridade"), false);
+  assert.equal(sala.has("/indicadores/sla-primeiro-atendimento"), false);
 });
 
 test("I5/I11: registro com chave de exibição; começa só com custo", () => {
