@@ -1,0 +1,508 @@
+/* Manutenção hospitalar — mesmo palco 1920×1080 da sala, blocos mais baixos. */
+
+.sala-miolo.sala-mh-miolo {
+  min-height: 0;
+  height: 100%;
+  padding: 8px 28px 6px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1.22fr) minmax(0, 1.05fr) minmax(0, 0.86fr);
+  gap: 6px;
+  overflow: hidden;
+}
+
+.sala-miolo.sala-mh-miolo.sala-mh-ind {
+  grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 0.92fr);
+}
+
+.sala-cabecalho .sala-pills .sala-pill {
+  font-size: 16px;
+}
+
+.sala-miolo.sala-mh-miolo.aviso {
+  grid-template-rows: minmax(0, 1fr);
+  align-content: center;
+}
+
+.sala-mh-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sala-mh-kpi {
+  padding: 8px 14px 8px;
+  min-width: 0;
+}
+
+.sala-mh-kpi .sala-numero {
+  font-size: 34px;
+  color: var(--aion-azul);
+}
+
+.sala-mh-kpi.atraso .sala-numero {
+  color: var(--atrasada-barra);
+}
+
+.sala-mh-sub {
+  margin-top: 2px;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--texto-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sala-mh-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sala-mh-chips .sala-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+  font-size: 16px;
+  min-height: 36px;
+  padding: 4px 10px;
+  justify-content: center;
+}
+
+.sala-mh-chip-nome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sala-mh-chip-n {
+  font-family: var(--fonte-num);
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.sala-mh-pagina {
+  flex-shrink: 0;
+  font-family: var(--fonte-num);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--aion-azul);
+}
+
+.sala-mh-par,
+.sala-mh-ind-row {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sala-mh-par {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.sala-mh-ind-row.tempos {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
+}
+
+.sala-mh-ind-row.meio {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.85fr);
+}
+
+.sala-mh-ind-row.base {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.75fr);
+}
+
+.sala-mh-ind-row.base.sem-prev {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sala-mh-cartao {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px 6px;
+}
+
+.sala-mh-cabeca {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sala-mh-cabeca .sala-rotulo-bloco {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sala-mh-total {
+  font-family: var(--fonte-num);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--texto-2);
+  flex-shrink: 0;
+}
+
+.sala-mh-dica {
+  margin: 0 0 4px;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--texto-2);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sala-mh-lista {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sala-mh-linha {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 36px;
+  display: grid;
+  align-items: center;
+  column-gap: 8px;
+  border-top: 1px solid var(--borda-linha);
+  overflow: hidden;
+}
+
+.sala-mh-larga {
+  grid-template-columns: 108px minmax(0, 1.3fr) minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.85fr) 104px minmax(0, 0.75fr) 52px;
+}
+
+.sala-mh-meia {
+  grid-template-columns: 108px minmax(0, 1.2fr) minmax(0, 1fr) 52px;
+}
+
+.sala-mh-mat {
+  grid-template-columns: 112px minmax(0, 1fr) 64px;
+}
+
+.sala-mh-reinc,
+.sala-mh-prev {
+  grid-template-columns: minmax(0, 1fr) 88px;
+}
+
+.sala-mh-linha:first-child {
+  border-top: 0;
+}
+
+.sala-mh-tec {
+  grid-template-columns: minmax(0, 1fr) 64px 72px 64px;
+}
+
+.sala-mh-os {
+  grid-template-columns: 112px minmax(0, 1.25fr) minmax(0, 1fr) 68px;
+}
+
+.sala-mh-os-num,
+.sala-mh-idade,
+.sala-mh-conta {
+  font-family: var(--fonte-num);
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--texto);
+}
+
+.sala-mh-linha.atrasada .sala-mh-idade,
+.sala-mh-conta.atraso,
+.sala-mh-idade.atraso {
+  color: #d9620f;
+}
+
+.sala-mh-duas {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.sala-mh-duas b,
+.sala-mh-duas span,
+.sala-mh-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sala-mh-duas small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--texto-2);
+}
+
+.sala-mh-nome {
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.sala-mh-vazio {
+  margin: 8px 0 0;
+  font-size: 16px;
+  color: var(--texto-2);
+}
+
+.sala-mh-faixas {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 14px;
+}
+
+.sala-mh-faixa {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 64px;
+  gap: 10px;
+  align-items: center;
+}
+
+.sala-mh-faixa-nome {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--texto);
+  white-space: nowrap;
+}
+
+.sala-mh-trilho {
+  height: 18px;
+  background: var(--trilho);
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  min-width: 0;
+}
+
+.sala-mh-trilho > i {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.sala-mh-legenda {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--texto-2);
+  white-space: nowrap;
+}
+
+.sala-mh-legenda i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+
+.sala-mh-tempo {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(90px, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--borda-linha);
+}
+
+.sala-mh-tempo:first-child {
+  border-top: 0;
+}
+
+.sala-mh-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.sala-mh-trilho-meta {
+  position: relative;
+  overflow: visible;
+  background: var(--trilho);
+}
+
+.sala-mh-trilho-meta > i {
+  border-radius: 6px;
+  position: relative;
+  z-index: 0;
+}
+
+.sala-mh-marca {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #12233a;
+  transform: translateX(-1px);
+  z-index: 1;
+}
+
+.sala-mh-meta-num {
+  font-family: var(--fonte-num);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--texto);
+}
+
+.sala-mh-meta-num.atraso {
+  color: #d9620f;
+}
+
+.sala-mh-calor {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  align-content: stretch;
+}
+
+.sala-mh-calor-linha {
+  display: contents;
+}
+
+.sala-mh-calor-col,
+.sala-mh-calor-setor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--texto-2);
+}
+
+.sala-mh-calor-cel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-family: var(--fonte-num);
+  font-size: 16px;
+  font-weight: 700;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sala-mh-backlog {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.sala-mh-backlog-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  align-items: stretch;
+}
+
+.sala-mh-semana {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sala-mh-semana-barras {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+}
+
+.sala-mh-semana-barras > i {
+  display: block;
+  width: 12px;
+  border-radius: 3px 3px 0 0;
+  min-height: 0;
+}
+
+.sala-mh-semana-barras > i.entrada {
+  background: #2c66ab;
+}
+
+.sala-mh-semana-barras > i.saida {
+  background: #97c752;
+}
+
+.sala-mh-semana > span {
+  flex-shrink: 0;
+  height: 20px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--texto-2);
+  font-family: var(--fonte-num);
+}
+
+.sala-mh-backlog-linha {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% - 20px);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sala-mh-faixa-num {
+  font-family: var(--fonte-num);
+  font-size: 22px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--texto);
+}
+
+.sala-mh-aviso {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 32px;
+}
+
+.sala-mh-aviso p {
+  margin: 8px 0 0;
+  font-size: 28px;
+  line-height: 1.35;
+  color: var(--texto);
+}
+
+.sala-mh-aviso-filtro {
+  grid-column: 1 / -1;
+}
