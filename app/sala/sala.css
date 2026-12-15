@@ -1915,7 +1915,17 @@
   background: linear-gradient(180deg, #f4f8fc 0%, #fff 100%);
   color: var(--texto);
   cursor: pointer;
+  text-decoration: none;
   transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.sala-tv-treinamentos-btn-lista.sala-tv-treinamentos-btn-protocolo {
+  padding: 12px 18px;
+}
+
+.sala-tv-treinamentos-btn-lista.sala-tv-treinamentos-btn-protocolo strong {
+  font-size: 18px;
+  line-height: 1.25;
 }
 
 .sala-tv-treinamentos-btn-lista:hover:not(:disabled) {
