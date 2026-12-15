@@ -230,7 +230,12 @@ export async function carregarEvolucaoHistorica(): Promise<EvolucaoHistorica> {
     avisos,
   });
 
-  cache.valor = snap;
-  cache.expira = Date.now() + CACHE_MS;
+  // Falha das três fontes (os-resumida/Todos, analítico/Todos, DoisAnosAtuais)
+  // não fica 30 min na TV: o painel mostraria "API: indisponivel" mesmo depois
+  // da GlobalThings voltar. A próxima abertura tenta de novo.
+  if (osHist.periodo !== "indisponivel") {
+    cache.valor = snap;
+    cache.expira = Date.now() + CACHE_MS;
+  }
   return snap;
 }
