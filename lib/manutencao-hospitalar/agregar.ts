@@ -38,7 +38,31 @@ export type OsMhFonte = Pick<
   Partial<
     Pick<
       OsAnaliticoItem,
-      "DataDoAtendimento" | "DataDaSolucao" | "Fechamento" | "Pendencia" | "PendenciaAberta" | "PendenciaAbertaEm"
+      | "DataDoAtendimento"
+      | "DataDaSolucao"
+      | "Fechamento"
+      | "Pendencia"
+      | "PendenciaAberta"
+      | "PendenciaAbertaEm"
+      | "Ocorrencia"
+      | "Servico"
+      | "Equipamento"
+      | "ObservacaoDaOS"
+      | "Tipo"
+      | "TipoDeManutencao"
+      | "Tag"
+      | "PlanoDeManutencao"
+      | "Responsavel"
+      | "Modelo"
+      | "Fabricante"
+      | "Causa"
+      | "ObservacaoDaPendencia"
+      | "ComplexidadeDaOS"
+      | "CentroDeCusto"
+      | "Empresa"
+      | "Requisitante"
+      | "Status"
+      | "SLAAtendimento"
     >
   >;
 
@@ -209,16 +233,11 @@ function nomeOficina(os: OsMhFonte) {
   return texto(os.Oficina, "Sem oficina");
 }
 
-export function montarPainelManutencaoHospitalar(
-  itens: OsMhFonte[],
-  agora: Date,
-  oficinaQuery?: string | null,
-): PainelManutencaoHospitalar {
-  const prediais = itens.filter(
-    (os) => isOficinaManutencaoHospitalar(os.Oficina) && isOsAbertaPorSituacao(os.SituacaoDaOS),
-  );
+/** Contagem de OS abertas por oficina predial, antes do filtro `?oficina=`. */
+export function listarChipsOficinas(itens: OsMhFonte[]): OficinaChipMh[] {
   const vistas = new Map<string, OficinaChipMh>();
-  for (const os of prediais) {
+  for (const os of itens) {
+    if (!isOficinaManutencaoHospitalar(os.Oficina) || !isOsAbertaPorSituacao(os.SituacaoDaOS)) continue;
     const nome = nomeOficina(os);
     const chave = normalizeOficina(nome);
     if (!chave) continue;
@@ -226,7 +245,19 @@ export function montarPainelManutencaoHospitalar(
     atual.abertas += 1;
     vistas.set(chave, atual);
   }
-  const oficinas = [...vistas.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return [...vistas.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+export function montarPainelManutencaoHospitalar(
+  itens: OsMhFonte[],
+  agora: Date,
+  oficinaQuery?: string | null,
+): PainelManutencaoHospitalar {
+  const oficinas = listarChipsOficinas(itens);
+  const vistas = new Map(oficinas.map((oficina) => [normalizeOficina(oficina.nome), oficina]));
+  const prediais = itens.filter(
+    (os) => isOficinaManutencaoHospitalar(os.Oficina) && isOsAbertaPorSituacao(os.SituacaoDaOS),
+  );
 
   const bruto = (oficinaQuery ?? "").trim().slice(0, 120);
   const alvo = normalizeOficina(bruto);

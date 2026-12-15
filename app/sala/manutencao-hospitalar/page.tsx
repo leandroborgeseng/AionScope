@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { TelaManutencaoHospitalar } from "@/components/sala-tv/tela-manutencao-hospitalar";
-import { montarPainelManutencaoHospitalar } from "@/lib/manutencao-hospitalar/agregar";
+import { listarChipsOficinas, montarPainelManutencaoHospitalar } from "@/lib/manutencao-hospitalar/agregar";
 import { carregarManutencaoHospitalar } from "@/lib/manutencao-hospitalar/carregar";
+import { montarLinhasDrill } from "@/lib/manutencao-hospitalar/drill";
 import { cronogramaDemo, osDemoManutencaoHospitalar } from "@/lib/manutencao-hospitalar/demo";
+import { lerPeriodoMh } from "@/lib/manutencao-hospitalar/periodo";
 import { relogioSala } from "@/lib/manutencao-hospitalar/relogio";
 import { nowInSaoPaulo } from "@/lib/pbi/dates";
 
@@ -20,11 +22,12 @@ function primeiro(valor: string | string[] | undefined) {
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ oficina?: string | string[]; demo?: string | string[] }>;
+  searchParams: Promise<{ oficina?: string | string[]; demo?: string | string[]; periodo?: string | string[] }>;
 }) {
   const params = await searchParams;
   const demo = primeiro(params.demo) === "1";
   const oficina = primeiro(params.oficina);
+  const periodo = lerPeriodoMh(primeiro(params.periodo));
   const agora = nowInSaoPaulo();
   const carga = demo
     ? {
@@ -41,8 +44,11 @@ export default async function Page({
     <TelaManutencaoHospitalar
       tela="painel"
       oficinaQuery={oficina}
+      periodo={periodo}
       painel={painel}
       indicadores={null}
+      oficinas={listarChipsOficinas(carga.itens)}
+      linhasDrill={montarLinhasDrill(carga.itens, carga.cronograma, carga.agora, oficina, periodo)}
       aviso={carga.aviso}
       demo={demo}
       minutos={carga.minutos}

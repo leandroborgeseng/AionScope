@@ -7,6 +7,9 @@ import { AVISO_FONTE_MH, type OsMhFonte } from "./agregar";
 
 /**
  * Mesma consulta das telas da sala: os-analitico, periodo DoisAnosAtuais.
+ * Os chips de 3, 6, 12 e 24 meses recortam essa lista pela data de abertura.
+ * A janela móvel de 24 meses da API é DoisAnosCorrente; DoisAnosAtuais não a
+ * cobre, então o chip de 24m só vê o que esta consulta trouxer.
  * Não grava histórico de OS nem altera outras cargas.
  */
 

@@ -5,13 +5,27 @@ import { isTipoPredial } from "@/lib/pbi/indicadores-os";
 import { isOficinaManutencaoHospitalar, normalizeOficina } from "@/lib/pbi/oficina-ec";
 import type { CronogramaItem } from "@/lib/pbi/types";
 import { isOsAbertaPorSituacao, type OsMhFonte } from "./agregar";
+import { aberturaNoPeriodoMh, lerPeriodoMh, type PeriodoMh } from "./periodo";
 
 /** Meta desenhada na barra de tempo médio. Horas corridas e dias de calendário. */
 export const META_ATENDIMENTO_HORAS = 24;
 export const META_CONCLUSAO_DIAS = 7;
+/** Acima disto o 1º atendimento aparece em dias, não em horas. */
+export const ATENDIMENTO_EM_DIAS_ACIMA_DE_HORAS = 48;
 
-export const REINCIDENCIA_MIN_OS = 3;
-export const REINCIDENCIA_DIAS = 90;
+export function rotuloAtendimento(horas: number | null) {
+  if (horas == null) return "—";
+  if (horas > ATENDIMENTO_EM_DIAS_ACIMA_DE_HORAS) {
+    return `${(horas / 24).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}d`;
+  }
+  return `${horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}h`;
+}
+
+export function rotuloConclusao(dias: number | null) {
+  if (dias == null) return "—";
+  return `${dias.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}d`;
+}
+
 export const SEMANAS_BACKLOG = 12;
 export const PREVENTIVA_VENCE_EM_DIAS = 30;
 export const SETORES_CALOR = 8;
@@ -24,12 +38,6 @@ export type TempoOficinaMh = {
   amostrasAtendimento: number;
   conclusaoDias: number | null;
   amostrasConclusao: number;
-};
-
-export type ReincidenciaMh = {
-  setor: string;
-  oficina: string;
-  quantidade: number;
 };
 
 export type MaterialMh = {
@@ -67,8 +75,9 @@ export type PreventivaMh = {
 export type PainelIndicadoresMh = {
   oficinaSelecionada: string | null;
   oficinaAusente: boolean;
+  /** Janela das métricas históricas (tempo médio e mapa), pela abertura. */
+  periodo: PeriodoMh;
   tempos: TempoOficinaMh[];
-  reincidencias: ReincidenciaMh[];
   materiais: MaterialMh[];
   calor: CalorMh;
   semanas: SemanaBacklogMh[];
@@ -180,25 +189,13 @@ function temposDe(itens: OsMhFonte[]): TempoOficinaMh[] {
       conclusaoDias: media(grupo.conclusao),
       amostrasConclusao: grupo.conclusao.length,
     }))
-    .sort((a, b) => b.amostrasAtendimento + b.amostrasConclusao - (a.amostrasAtendimento + a.amostrasConclusao) || a.oficina.localeCompare(b.oficina, "pt-BR"));
-}
-
-function reincidenciasDe(itens: OsMhFonte[], agora: Date): ReincidenciaMh[] {
-  const limite = addDays(agora, -REINCIDENCIA_DIAS);
-  const grupos = new Map<string, ReincidenciaMh>();
-  for (const os of itens) {
-    const abertura = parsePbiDate(os.Abertura);
-    if (!abertura || abertura < limite) continue;
-    const setor = texto(os.Setor, "Sem setor");
-    const oficina = texto(os.Oficina, "Sem oficina");
-    const chave = `${normalizeOficina(oficina)}|${normalizeOficina(setor)}`;
-    const atual = grupos.get(chave) ?? { setor, oficina, quantidade: 0 };
-    atual.quantidade += 1;
-    grupos.set(chave, atual);
-  }
-  return [...grupos.values()]
-    .filter((item) => item.quantidade >= REINCIDENCIA_MIN_OS)
-    .sort((a, b) => b.quantidade - a.quantidade || a.setor.localeCompare(b.setor, "pt-BR"));
+    .sort((a, b) => {
+      if (a.conclusaoDias == null && b.conclusaoDias == null) return a.oficina.localeCompare(b.oficina, "pt-BR");
+      if (a.conclusaoDias == null) return 1;
+      if (b.conclusaoDias == null) return -1;
+      if (b.conclusaoDias !== a.conclusaoDias) return b.conclusaoDias - a.conclusaoDias;
+      return a.oficina.localeCompare(b.oficina, "pt-BR");
+    });
 }
 
 function materiaisDe(itens: OsMhFonte[], agora: Date): MaterialMh[] {
@@ -310,15 +307,18 @@ export function montarIndicadoresManutencaoHospitalar(
   cronograma: CronogramaItem[] | null,
   agora: Date,
   oficinaQuery?: string | null,
+  periodoQuery?: string | number | null,
 ): PainelIndicadoresMh {
   const recorte = recortar(itens, oficinaQuery);
+  const periodo = lerPeriodoMh(periodoQuery);
+  const historico = recorte.itens.filter((os) => aberturaNoPeriodoMh(os.Abertura, agora, periodo));
   return {
     oficinaSelecionada: recorte.oficinaSelecionada,
     oficinaAusente: recorte.oficinaAusente,
-    tempos: temposDe(recorte.itens),
-    reincidencias: reincidenciasDe(recorte.itens, agora),
+    periodo,
+    tempos: temposDe(historico),
     materiais: materiaisDe(recorte.itens, agora),
-    calor: calorDe(recorte.itens),
+    calor: calorDe(historico),
     semanas: semanasDe(recorte.itens, agora),
     preventivas: preventivasDe(cronograma, agora),
   };

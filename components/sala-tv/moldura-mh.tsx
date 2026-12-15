@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import type { PeriodoMh } from "@/lib/manutencao-hospitalar/periodo";
 import { hrefManutencaoHospitalar, type TelaMh } from "@/lib/manutencao-hospitalar/rotas";
 
 function textoAtualizacao(demo: boolean, minutos: number | null) {
@@ -12,6 +13,7 @@ export function MolduraMh({
   tela,
   demo,
   oficina,
+  periodo,
   relogio,
   minutos,
   aviso,
@@ -19,10 +21,12 @@ export function MolduraMh({
   mioloClass,
   rodape,
   children,
+  overlay,
 }: {
   tela: TelaMh;
   demo: boolean;
   oficina: string;
+  periodo: PeriodoMh;
   relogio: string;
   minutos: number | null;
   aviso: string | null;
@@ -30,6 +34,7 @@ export function MolduraMh({
   mioloClass: string;
   rodape: ReactNode;
   children: ReactNode;
+  overlay?: ReactNode;
 }) {
   const titulo = tela === "indicadores" ? "Indicadores" : "OS prediais";
   return (
@@ -47,14 +52,14 @@ export function MolduraMh({
         <nav className="sala-pills" aria-label="Telas da manutenção hospitalar">
           <a
             className={tela === "painel" ? "sala-pill ativa" : "sala-pill"}
-            href={hrefManutencaoHospitalar("painel", oficina || null, demo)}
+            href={hrefManutencaoHospitalar("painel", oficina || null, demo, periodo)}
             aria-current={tela === "painel" ? "page" : undefined}
           >
             Painel principal
           </a>
           <a
             className={tela === "indicadores" ? "sala-pill ativa" : "sala-pill"}
-            href={hrefManutencaoHospitalar("indicadores", oficina || null, demo)}
+            href={hrefManutencaoHospitalar("indicadores", oficina || null, demo, periodo)}
             aria-current={tela === "indicadores" ? "page" : undefined}
           >
             Indicadores
@@ -78,6 +83,7 @@ export function MolduraMh({
           <span>{textoAtualizacao(demo, minutos)}</span>
         </div>
       </footer>
+      {overlay}
     </div>
   );
 }
