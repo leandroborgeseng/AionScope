@@ -20,24 +20,9 @@ export const INDICADORES = [
       "OS Prev/Cal/TSE abertas ou fechadas do mês (reimpressão) → etiquetas com realização, próxima e QR (Effort se template configurado; senão ficha vida). Preview, PNG e impressão Web Bluetooth na B1.",
   },
   {
-    href: "/indicadores/gasto-reparo-equipamentos-medicos",
-    label: "Gasto mensal com reparo de eq. médicos",
-    blurb: "Soma do Custo das OS de reparo de equipamentos médicos fechadas no intervalo.",
-  },
-  {
     href: "/indicadores/custo-manutencao-parque",
     label: "Custo manutenção / valor do parque",
     blurb: "Contratos de Manutenção + OS de reparo, acumulado no ano ÷ valor de substituição do parque (meta 4% a.a., proporcional ao mês).",
-  },
-  {
-    href: "/indicadores/corretivas-por-prioridade",
-    label: "Corretivas por prioridade",
-    blurb: "Volume de OS corretivas de eq. médicos por Prioridade (Alta / Média / Baixa / Sem prioridade), mês a mês — sem prazo.",
-  },
-  {
-    href: "/indicadores/sla-primeiro-atendimento",
-    label: "% 1º atendimento no prazo",
-    blurb: "SLA do primeiro atendimento (DataDoAtendimento ≤ limite), por Prioridade. Não usa Fechamento.",
   },
   {
     href: "/indicadores/sla-criticidade",

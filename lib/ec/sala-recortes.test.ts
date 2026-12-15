@@ -8,7 +8,7 @@ import { agoraFixtureSala, dadosFixtureSala, OS_FALHA_API_DEMO } from "./fixture
 import { montarSnapshotDeDados, montarVistasSala } from "./montar-snapshot";
 import { resolverRecorte, slugRecorte } from "./sala-recortes";
 import { buscarDetalheOsApi, comTimeout, recorteDeDados, TempoEsgotadoError } from "./sala-recorte-servico";
-import { TELAS_SALA, type SalaSnapshot } from "./snapshot-tipos";
+import { TELAS_MENU_SALA, TELAS_SALA, type SalaSnapshot } from "./snapshot-tipos";
 
 const dir = path.join(os.tmpdir(), `aion-recortes-${process.pid}-${Date.now()}`);
 let snap: SalaSnapshot;
@@ -157,5 +157,16 @@ test("C11: timeout do detalhe rejeita com TempoEsgotadoError", async () => {
 
 test("X1/X2: Processos fora do menu e da rotação", () => {
   assert.ok(!TELAS_SALA.some((t) => (t.id as string) === "processos"));
+  assert.ok(!TELAS_MENU_SALA.some((t) => (t.id as string) === "processos"));
   assert.ok(!snap.sequencia.includes("processos" as never));
+});
+
+test("menu da sala não mostra Programadas nem Indicadores", () => {
+  const ids = TELAS_MENU_SALA.map((t) => t.id);
+  assert.ok(!ids.includes("programadas"));
+  assert.ok(!ids.includes("indicadores"));
+  assert.ok(ids.includes("agora"));
+  assert.ok(ids.includes("fluxo"));
+  assert.ok(TELAS_SALA.some((t) => t.id === "programadas"));
+  assert.ok(TELAS_SALA.some((t) => t.id === "indicadores"));
 });
