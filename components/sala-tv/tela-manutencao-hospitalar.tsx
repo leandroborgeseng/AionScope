@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { JetBrains_Mono } from "next/font/google";
 import { useRouter } from "next/navigation";
+import { ModalDetalheMh, ModalListaMh } from "@/components/sala-tv/drill-mh";
 import { QuadroIndicadoresMh } from "@/components/sala-tv/quadro-indicadores-mh";
 import { QuadroManutencaoHospitalar } from "@/components/sala-tv/quadro-manutencao-hospitalar";
-import { MH_OFICINAS_POR_PAGINA, MH_TECNICOS_POR_PAGINA, type PainelManutencaoHospitalar } from "@/lib/manutencao-hospitalar/agregar";
+import { MH_OFICINAS_POR_PAGINA, MH_TECNICOS_POR_PAGINA, type OficinaChipMh, type PainelManutencaoHospitalar } from "@/lib/manutencao-hospitalar/agregar";
+import { filtrarDrillMh, type LinhaDrillMh } from "@/lib/manutencao-hospitalar/drill";
 import type { PainelIndicadoresMh } from "@/lib/manutencao-hospitalar/indicadores";
+import type { PeriodoMh } from "@/lib/manutencao-hospitalar/periodo";
 import { relogioSala } from "@/lib/manutencao-hospitalar/relogio";
 import type { TelaMh } from "@/lib/manutencao-hospitalar/rotas";
 import "@/app/sala/sala.css";
@@ -25,35 +28,20 @@ const INTERVALO_PAGINA_MS = 8_000;
 export type TelaManutencaoHospitalarProps = {
   tela: TelaMh;
   oficinaQuery: string;
+  periodo: PeriodoMh;
   demo: boolean;
   aviso: string | null;
   minutos: number | null;
   relogioInicial: string;
   painel: PainelManutencaoHospitalar | null;
   indicadores: PainelIndicadoresMh | null;
+  oficinas: OficinaChipMh[];
+  linhasDrill: LinhaDrillMh[];
 };
 
-function PaginasPainel({
-  painel,
-  aviso,
-  demo,
-  oficinaQuery,
-  relogio,
-  minutos,
-  estiloFrame,
-}: {
-  painel: PainelManutencaoHospitalar;
-  aviso: string | null;
-  demo: boolean;
-  oficinaQuery: string;
-  relogio: string;
-  minutos: number | null;
-  estiloFrame: CSSProperties;
-}) {
+function usePaginacao(oficinas: number, tecnicos = 0) {
   const [paginaTecnicos, setPaginaTecnicos] = useState(0);
   const [paginaOficinas, setPaginaOficinas] = useState(0);
-  const tecnicos = painel.tecnicos.length;
-  const oficinas = painel.oficinas.length;
 
   useEffect(() => {
     const paginasTec = Math.ceil(tecnicos / MH_TECNICOS_POR_PAGINA);
@@ -66,36 +54,94 @@ function PaginasPainel({
     return () => window.clearInterval(id);
   }, [tecnicos, oficinas]);
 
+  return { paginaTecnicos, paginaOficinas };
+}
+
+function QuadroDoPainel({
+  painel,
+  comum,
+  onOs,
+}: {
+  painel: PainelManutencaoHospitalar;
+  comum: {
+    aviso: string | null;
+    demo: boolean;
+    oficinaQuery: string;
+    periodo: PeriodoMh;
+    relogio: string;
+    minutos: number | null;
+    estiloFrame: { transform: string };
+    onDrill: (chave: string, titulo: string) => void;
+    overlay: ReactNode;
+  };
+  onOs: (os: string) => void;
+}) {
+  const paginacao = usePaginacao(painel.oficinas.length, painel.tecnicos.length);
   return (
     <QuadroManutencaoHospitalar
       painel={painel}
-      aviso={aviso}
-      demo={demo}
-      oficinaQuery={oficinaQuery}
-      relogio={relogio}
-      minutos={minutos}
-      paginaTecnicos={paginaTecnicos}
-      paginaOficinas={paginaOficinas}
-      estiloFrame={estiloFrame}
+      paginaTecnicos={paginacao.paginaTecnicos}
+      paginaOficinas={paginacao.paginaOficinas}
+      onOs={onOs}
+      {...comum}
     />
+  );
+}
+
+function QuadroDosIndicadores({
+  indicadores,
+  oficinas,
+  comum,
+}: {
+  indicadores: PainelIndicadoresMh;
+  oficinas: OficinaChipMh[];
+  comum: {
+    aviso: string | null;
+    demo: boolean;
+    oficinaQuery: string;
+    periodo: PeriodoMh;
+    relogio: string;
+    minutos: number | null;
+    estiloFrame: { transform: string };
+    onDrill: (chave: string, titulo: string) => void;
+    overlay: ReactNode;
+  };
+}) {
+  const paginacao = usePaginacao(oficinas.length);
+  return (
+    <QuadroIndicadoresMh painel={indicadores} oficinas={oficinas} paginaOficinas={paginacao.paginaOficinas} {...comum} />
   );
 }
 
 export function TelaManutencaoHospitalar({
   tela,
   oficinaQuery,
+  periodo,
   demo,
   aviso,
   minutos,
   relogioInicial,
   painel,
   indicadores,
+  oficinas,
+  linhasDrill,
 }: TelaManutencaoHospitalarProps) {
   const router = useRouter();
   const [escala, setEscala] = useState(1);
   const [deslocamento, setDeslocamento] = useState(0);
   const [relogio, setRelogio] = useState(relogioInicial);
+  const [lista, setLista] = useState<{ chave: string; titulo: string } | null>(null);
+  const [osAberta, setOsAberta] = useState<string | null>(null);
+  const [veioDaLista, setVeioDaLista] = useState(false);
+  const marcaConsulta = `${oficinaQuery}|${periodo}`;
+  const [consulta, setConsulta] = useState(marcaConsulta);
+  if (consulta !== marcaConsulta) {
+    setConsulta(marcaConsulta);
+    setLista(null);
+    setOsAberta(null);
+  }
   const estiloFrame = { transform: `translate(${deslocamento}px, ${deslocamento}px) scale(${escala})` };
+  const linha = osAberta ? linhasDrill.find((item) => item.os === osAberta) ?? null : null;
 
   useEffect(() => {
     const id = window.setInterval(() => setRelogio(relogioSala()), 1000);
@@ -122,31 +168,51 @@ export function TelaManutencaoHospitalar({
     return () => window.clearInterval(id);
   }, [demo, router]);
 
+  useEffect(() => {
+    if (!lista && !osAberta) return;
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key !== "Escape") return;
+      if (osAberta) setOsAberta(null);
+      else setLista(null);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [lista, osAberta]);
+
+  const onDrill = (chave: string, titulo: string) => {
+    setOsAberta(null);
+    setLista({ chave, titulo });
+  };
+  const onOs = (os: string) => {
+    setVeioDaLista(false);
+    setOsAberta(os);
+  };
+  const overlay: ReactNode = (
+    <>
+      {lista ? (
+        <ModalListaMh
+          titulo={lista.titulo}
+          linhas={filtrarDrillMh(linhasDrill, lista.chave)}
+          onFechar={() => setLista(null)}
+          onOs={(os) => {
+            setVeioDaLista(true);
+            setOsAberta(os);
+          }}
+        />
+      ) : null}
+      {linha ? <ModalDetalheMh linha={linha} onFechar={() => setOsAberta(null)} onVoltar={veioDaLista ? () => setOsAberta(null) : undefined} /> : null}
+    </>
+  );
+  const comum = { aviso, demo, oficinaQuery, periodo, relogio, minutos, estiloFrame, onDrill, overlay };
+
   return (
     <div className={`${mono.variable} sala-root`}>
       <div className="sala-viewport">
         <div className="sala-stage" style={{ width: Math.round(1920 * escala), height: Math.round(1080 * escala) }}>
           {tela === "indicadores" && indicadores ? (
-            <QuadroIndicadoresMh
-              painel={indicadores}
-              aviso={aviso}
-              demo={demo}
-              oficinaQuery={oficinaQuery}
-              relogio={relogio}
-              minutos={minutos}
-              estiloFrame={estiloFrame}
-            />
+            <QuadroDosIndicadores key={indicadores.oficinaSelecionada ?? ""} indicadores={indicadores} oficinas={oficinas} comum={comum} />
           ) : painel ? (
-            <PaginasPainel
-              key={painel.oficinaSelecionada ?? ""}
-              painel={painel}
-              aviso={aviso}
-              demo={demo}
-              oficinaQuery={oficinaQuery}
-              relogio={relogio}
-              minutos={minutos}
-              estiloFrame={estiloFrame}
-            />
+            <QuadroDoPainel key={painel.oficinaSelecionada ?? ""} painel={painel} comum={comum} onOs={onOs} />
           ) : null}
         </div>
       </div>

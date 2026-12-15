@@ -1,17 +1,16 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { ChipsOficinasMh } from "@/components/sala-tv/chips-oficinas-mh";
 import { MolduraMh } from "@/components/sala-tv/moldura-mh";
 import {
-  MH_OFICINAS_POR_PAGINA,
   MH_TECNICOS_POR_PAGINA,
   ORDEM_PRIORIDADE_MH,
   rotuloFaixaPrioridade,
   type FaixaPrioridadeMh,
   type LinhaOsMh,
-  type OficinaChipMh,
   type PainelManutencaoHospitalar,
 } from "@/lib/manutencao-hospitalar/agregar";
-import { hrefManutencaoHospitalar } from "@/lib/manutencao-hospitalar/rotas";
-import { normalizeOficina } from "@/lib/pbi/oficina-ec";
+import { chaveFaixa, chaveTecnico } from "@/lib/manutencao-hospitalar/drill";
+import type { PeriodoMh } from "@/lib/manutencao-hospitalar/periodo";
 
 const COR_PRIORIDADE: Record<FaixaPrioridadeMh, string> = {
   alta: "#D9620F",
@@ -26,6 +25,7 @@ export type QuadroManutencaoHospitalarProps = {
   aviso: string | null;
   demo: boolean;
   oficinaQuery: string;
+  periodo: PeriodoMh;
   relogio: string;
   minutos: number | null;
   paginaTecnicos: number;
@@ -44,15 +44,6 @@ function fatia<T>(itens: T[], pagina: number, tamanho: number) {
   return itens.slice(indice * tamanho, indice * tamanho + tamanho);
 }
 
-function oficinasVisiveis(painel: PainelManutencaoHospitalar, pagina: number) {
-  const visiveis = fatia(painel.oficinas, pagina, MH_OFICINAS_POR_PAGINA);
-  if (painel.oficinaAusente || !painel.oficinaSelecionada) return visiveis;
-  if (visiveis.some((oficina) => oficina.nome === painel.oficinaSelecionada)) return visiveis;
-  const selecionada = painel.oficinas.find((oficina) => oficina.nome === painel.oficinaSelecionada);
-  if (!selecionada) return visiveis;
-  return [...visiveis.slice(0, -1), selecionada];
-}
-
 function mediaDias(valor: number | null) {
   if (valor == null) return "—";
   return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}d`;
@@ -63,10 +54,12 @@ function topo(visiveis: number, total: number) {
   return String(total);
 }
 
-function LinhaLarga({ linha }: { linha: LinhaOsMh }) {
+function LinhaLarga({ linha, onOs }: { linha: LinhaOsMh; onOs: (os: string) => void }) {
   return (
     <div className={linha.atrasada ? "sala-mh-linha sala-mh-larga atrasada" : "sala-mh-linha sala-mh-larga"}>
-      <span className="sala-mh-os-num">{linha.os}</span>
+      <button type="button" className="sala-mh-os-num sala-mh-clicavel" onClick={() => onOs(linha.os)}>
+        {linha.os}
+      </button>
       <span className="sala-mh-nome" title={linha.setor}>{linha.setor}</span>
       <span className="sala-mh-nome" title={linha.oficina}>{linha.oficina}</span>
       <span className="sala-mh-nome" title={linha.tecnico}>{linha.tecnico}</span>
@@ -78,10 +71,12 @@ function LinhaLarga({ linha }: { linha: LinhaOsMh }) {
   );
 }
 
-function LinhaMeia({ linha }: { linha: LinhaOsMh }) {
+function LinhaMeia({ linha, onOs }: { linha: LinhaOsMh; onOs: (os: string) => void }) {
   return (
     <div className={linha.atrasada ? "sala-mh-linha sala-mh-meia atrasada" : "sala-mh-linha sala-mh-meia"}>
-      <span className="sala-mh-os-num">{linha.os}</span>
+      <button type="button" className="sala-mh-os-num sala-mh-clicavel" onClick={() => onOs(linha.os)}>
+        {linha.os}
+      </button>
       <span className="sala-mh-nome" title={linha.setor}>{linha.setor}</span>
       <span className="sala-mh-nome" title={`${linha.oficina} · ${linha.prioridade}`}>{linha.oficina}</span>
       <span className="sala-mh-idade">{linha.idadeDias}d</span>
@@ -94,24 +89,24 @@ export function QuadroManutencaoHospitalar({
   aviso,
   demo,
   oficinaQuery,
+  periodo,
   relogio,
   minutos,
   paginaTecnicos,
   paginaOficinas,
   estiloFrame,
-}: QuadroManutencaoHospitalarProps) {
+  onDrill,
+  onOs,
+  overlay,
+}: QuadroManutencaoHospitalarProps & {
+  onDrill: (chave: string, titulo: string) => void;
+  onOs: (os: string) => void;
+  overlay?: ReactNode;
+}) {
   const tecnicos = fatia(painel.tecnicos, paginaTecnicos, MH_TECNICOS_POR_PAGINA);
   const paginasTec = paginas(painel.tecnicos.length, MH_TECNICOS_POR_PAGINA);
-  const chips = oficinasVisiveis(painel, paginaOficinas);
-  const paginasOficinas = paginas(painel.oficinas.length, MH_OFICINAS_POR_PAGINA);
-  const indiceOficinas = paginasOficinas <= 1 ? 0 : ((paginaOficinas % paginasOficinas) + paginasOficinas) % paginasOficinas;
   const indiceTec = paginasTec <= 1 ? 0 : ((paginaTecnicos % paginasTec) + paginasTec) % paginasTec;
   const maxFaixa = Math.max(1, ...painel.faixas.map((faixa) => faixa.total));
-  const totalChips = painel.oficinas.reduce((soma, oficina) => soma + oficina.abertas, 0);
-  const chipAtivo = (nome: string | null) => {
-    if (!nome) return !painel.oficinaSelecionada;
-    return normalizeOficina(nome) === normalizeOficina(painel.oficinaSelecionada);
-  };
   const vazioLista = painel.oficinaAusente
     ? "Essa oficina não está nas OS abertas."
     : painel.oficinaSelecionada
@@ -123,11 +118,13 @@ export function QuadroManutencaoHospitalar({
       tela="painel"
       demo={demo}
       oficina={oficinaQuery}
+      periodo={periodo}
       relogio={relogio}
       minutos={minutos}
       aviso={aviso}
       estiloFrame={estiloFrame}
       mioloClass="sala-miolo sala-mh-miolo"
+      overlay={overlay}
       rodape={
         <>
           <span>Atraso · Alta <b>2d</b></span>
@@ -139,65 +136,57 @@ export function QuadroManutencaoHospitalar({
       }
     >
       <div className="sala-mh-kpis">
-        <div className="sala-cartao sala-mh-kpi">
+        <button type="button" className="sala-cartao sala-mh-kpi sala-mh-clicavel" onClick={() => onDrill("abertas", "OS abertas")}>
           <div className="sala-rotulo-bloco">OS ABERTAS</div>
           <div className="sala-numero">{painel.kpis.abertas}</div>
           <div className="sala-mh-sub">prediais · pela situação</div>
-        </div>
-        <div className="sala-cartao sala-mh-kpi atraso">
+        </button>
+        <button type="button" className="sala-cartao sala-mh-kpi atraso sala-mh-clicavel" onClick={() => onDrill("atrasadas", "Atrasadas")}>
           <div className="sala-rotulo-bloco">ATRASADAS</div>
           <div className="sala-numero">{painel.kpis.atrasadas}</div>
           <div className="sala-mh-sub">acima do prazo da prioridade</div>
-        </div>
-        <div className="sala-cartao sala-mh-kpi atraso">
+        </button>
+        <button type="button" className="sala-cartao sala-mh-kpi atraso sala-mh-clicavel" onClick={() => onDrill("alta-todas", "Alta prioridade atrasada")}>
           <div className="sala-rotulo-bloco">ALTA ATRASADA</div>
           <div className="sala-numero">{painel.kpis.altaAtrasadas}</div>
           <div className="sala-mh-sub">prazo de 2 dias</div>
-        </div>
-        <div className="sala-cartao sala-mh-kpi">
+        </button>
+        <button type="button" className="sala-cartao sala-mh-kpi sala-mh-clicavel" onClick={() => onDrill("com-data", "Idade média")}>
           <div className="sala-rotulo-bloco">IDADE MÉDIA</div>
           <div className="sala-numero">{mediaDias(painel.kpis.idadeMediaDias)}</div>
           <div className="sala-mh-sub">desde a abertura</div>
-        </div>
-        <div className="sala-cartao sala-mh-kpi">
+        </button>
+        <button type="button" className="sala-cartao sala-mh-kpi sala-mh-clicavel" onClick={() => onDrill("mais-antiga", "OS mais antiga")}>
           <div className="sala-rotulo-bloco">MAIS ANTIGA</div>
           <div className="sala-numero">{painel.kpis.maisAntiga ? `${painel.kpis.maisAntiga.idadeDias}d` : "—"}</div>
           <div className="sala-mh-sub" title={painel.kpis.maisAntiga?.setor}>
             {painel.kpis.maisAntiga ? `OS ${painel.kpis.maisAntiga.os} · ${painel.kpis.maisAntiga.oficina}` : "sem abertura"}
           </div>
-        </div>
+        </button>
       </div>
 
-      <nav className="sala-mh-chips" aria-label="Oficinas">
-        <a className={chipAtivo(null) ? "sala-pill ativa" : "sala-pill"} href={hrefManutencaoHospitalar("painel", null, demo)}>
-          <span className="sala-mh-chip-nome">Todas</span>
-          <b className="sala-mh-chip-n">{totalChips}</b>
-        </a>
-        {chips.map((oficina: OficinaChipMh) => (
-          <a
-            key={oficina.nome}
-            className={chipAtivo(oficina.nome) ? "sala-pill ativa" : "sala-pill"}
-            href={hrefManutencaoHospitalar("painel", oficina.nome, demo)}
-            title={oficina.nome}
-            aria-current={chipAtivo(oficina.nome) ? "page" : undefined}
-          >
-            <span className="sala-mh-chip-nome">{oficina.nome}</span>
-            <b className="sala-mh-chip-n">{oficina.abertas}</b>
-          </a>
-        ))}
-        {paginasOficinas > 1 ? <span className="sala-mh-pagina">{indiceOficinas + 1}/{paginasOficinas}</span> : null}
-      </nav>
+      <ChipsOficinasMh
+        tela="painel"
+        demo={demo}
+        oficinas={painel.oficinas}
+        selecionada={painel.oficinaSelecionada}
+        ausente={painel.oficinaAusente}
+        pagina={paginaOficinas}
+        periodo={periodo}
+      />
 
       <section className="sala-cartao sala-mh-cartao" aria-label="Alta prioridade atrasada">
         <div className="sala-mh-cabeca">
           <div className="sala-rotulo-bloco">ALTA PRIORIDADE · ATRASADAS</div>
-          <span className="sala-mh-total">{topo(painel.altaAtrasadas.length, painel.altaAtrasadasTotal)}</span>
+          <button type="button" className="sala-mh-total sala-mh-clicavel" onClick={() => onDrill("alta-todas", "Alta prioridade atrasada")}>
+            {topo(painel.altaAtrasadas.length, painel.altaAtrasadasTotal)}
+          </button>
         </div>
         <p className="sala-mh-dica">OS · setor · oficina · técnico · prioridade · abertura · situação · idade</p>
         {painel.altaAtrasadas.length === 0 ? <p className="sala-mh-vazio">Nenhuma alta prioridade atrasada.</p> : null}
         <div className="sala-mh-lista">
           {painel.altaAtrasadas.map((linha) => (
-            <LinhaLarga key={linha.os} linha={linha} />
+            <LinhaLarga key={linha.os} linha={linha} onOs={onOs} />
           ))}
         </div>
       </section>
@@ -206,26 +195,30 @@ export function QuadroManutencaoHospitalar({
         <section className="sala-cartao sala-mh-cartao" aria-label="Prioridade normal">
           <div className="sala-mh-cabeca">
             <div className="sala-rotulo-bloco">PRIORIDADE NORMAL</div>
-            <span className="sala-mh-total">{topo(painel.normais.length, painel.normaisTotal)}</span>
+            <button type="button" className="sala-mh-total sala-mh-clicavel" onClick={() => onDrill("normais", "Prioridade normal")}>
+              {topo(painel.normais.length, painel.normaisTotal)}
+            </button>
           </div>
           <p className="sala-mh-dica">mais antigas primeiro · OS · setor · oficina · idade</p>
           {painel.normais.length === 0 ? <p className="sala-mh-vazio">Nenhuma OS de prioridade normal.</p> : null}
           <div className="sala-mh-lista">
             {painel.normais.map((linha) => (
-              <LinhaMeia key={linha.os} linha={linha} />
+              <LinhaMeia key={linha.os} linha={linha} onOs={onOs} />
             ))}
           </div>
         </section>
         <section className="sala-cartao sala-mh-cartao" aria-label="Dez mais antigas">
           <div className="sala-mh-cabeca">
             <div className="sala-rotulo-bloco">10 MAIS ANTIGAS</div>
-            <span className="sala-mh-total">{painel.maisAntigas.length}</span>
+            <button type="button" className="sala-mh-total sala-mh-clicavel" onClick={() => onDrill("mais-antigas", "10 mais antigas")}>
+              {painel.maisAntigas.length}
+            </button>
           </div>
           <p className="sala-mh-dica">qualquer prioridade · OS · setor · oficina · idade</p>
           {painel.maisAntigas.length === 0 ? <p className="sala-mh-vazio">{vazioLista}</p> : null}
           <div className="sala-mh-lista">
             {painel.maisAntigas.map((linha) => (
-              <LinhaMeia key={`antiga-${linha.os}`} linha={linha} />
+              <LinhaMeia key={`antiga-${linha.os}`} linha={linha} onOs={onOs} />
             ))}
           </div>
         </section>
@@ -241,12 +234,17 @@ export function QuadroManutencaoHospitalar({
           {tecnicos.length === 0 ? <p className="sala-mh-vazio">{vazioLista}</p> : null}
           <div className="sala-mh-lista">
             {tecnicos.map((tecnico) => (
-              <div key={tecnico.tecnico} className="sala-mh-linha sala-mh-tec">
+              <button
+                key={tecnico.tecnico}
+                type="button"
+                className="sala-mh-linha sala-mh-tec sala-mh-clicavel"
+                onClick={() => onDrill(chaveTecnico(tecnico.tecnico), `Técnico · ${tecnico.tecnico}`)}
+              >
                 <span className="sala-mh-nome" title={tecnico.tecnico}>{tecnico.tecnico}</span>
                 <span className="sala-mh-conta">{tecnico.abertas}</span>
                 <span className={tecnico.atrasadas > 0 ? "sala-mh-conta atraso" : "sala-mh-conta"}>{tecnico.atrasadas}</span>
                 <span className="sala-mh-idade">{tecnico.maisAntigaDias == null ? "—" : `${tecnico.maisAntigaDias}d`}</span>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -264,16 +262,24 @@ export function QuadroManutencaoHospitalar({
           </div>
           {painel.faixas.map((faixa) => (
             <div key={faixa.id} className="sala-mh-faixa">
-              <span className="sala-mh-faixa-nome">{faixa.label}</span>
-              <div className="sala-mh-trilho" aria-hidden>
+              <button type="button" className="sala-mh-faixa-nome sala-mh-clicavel" onClick={() => onDrill(chaveFaixa(faixa.id), faixa.label)}>
+                {faixa.label}
+              </button>
+              <div className="sala-mh-trilho">
                 {faixa.partes.filter((parte) => parte.total > 0).map((parte) => (
-                  <i
+                  <button
                     key={parte.faixa}
+                    type="button"
+                    className="sala-mh-trecho sala-mh-clicavel"
                     style={{ width: `${(parte.total / maxFaixa) * 100}%`, background: COR_PRIORIDADE[parte.faixa] }}
+                    aria-label={`${faixa.label} · ${rotuloFaixaPrioridade(parte.faixa)} · ${parte.total}`}
+                    onClick={() => onDrill(chaveFaixa(faixa.id, parte.faixa), `${faixa.label} · ${rotuloFaixaPrioridade(parte.faixa)}`)}
                   />
                 ))}
               </div>
-              <span className="sala-mh-faixa-num">{faixa.total}</span>
+              <button type="button" className="sala-mh-faixa-num sala-mh-clicavel" onClick={() => onDrill(chaveFaixa(faixa.id), faixa.label)}>
+                {faixa.total}
+              </button>
             </div>
           ))}
         </section>

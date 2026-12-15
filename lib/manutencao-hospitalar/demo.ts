@@ -65,6 +65,7 @@ const MODELOS: Modelo[] = [
   { oficina: "REFRIGERAÇÃO", setor: "CME", prioridade: "NORMAL", tecnico: "Helena Dias", dias: 21, situacao: "Fechada", fechadaHa: 6, atendimentoHoras: 12 },
   { oficina: "HOTELARIA", setor: "APARTAMENTOS", prioridade: "BAIXA (MÁX. 72HS)", tecnico: "Igor Campos", dias: 35, situacao: "Fechada", fechadaHa: 14, atendimentoHoras: 48 },
   { oficina: "OFICINA GERAL", setor: "ALMOXARIFADO", prioridade: "NORMAL", tecnico: "Joana Pires", dias: 14, situacao: "Fechada", fechadaHa: 3, atendimentoHoras: 6 },
+  { oficina: "ANTECIPAÇÃO DOS SERVIÇOS (MANUTENÇÃO)", setor: "ADMINISTRAÇÃO", prioridade: "NORMAL", tecnico: "Igor Campos", dias: 110, situacao: "Fechada", fechadaHa: 6, atendimentoHoras: 1080 },
 ];
 
 export function osDemoManutencaoHospitalar(agora: Date): OsMhFonte[] {

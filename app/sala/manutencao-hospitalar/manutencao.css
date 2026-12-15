@@ -11,7 +11,7 @@
 }
 
 .sala-miolo.sala-mh-miolo.sala-mh-ind {
-  grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr) minmax(0, 0.92fr);
+  grid-template-rows: auto minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 0.88fr);
 }
 
 .sala-cabecalho .sala-pills .sala-pill {
@@ -93,6 +93,19 @@
   color: var(--aion-azul);
 }
 
+.sala-mh-chips .sala-mh-periodos {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.sala-mh-chips .sala-mh-periodos .sala-pill {
+  flex: 0 0 auto;
+  min-width: 52px;
+  padding: 4px 12px;
+}
+
 .sala-mh-par,
 .sala-mh-ind-row {
   min-height: 0;
@@ -106,7 +119,7 @@
 }
 
 .sala-mh-ind-row.tempos {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .sala-mh-ind-row.meio {
@@ -194,7 +207,6 @@
   grid-template-columns: 112px minmax(0, 1fr) 64px;
 }
 
-.sala-mh-reinc,
 .sala-mh-prev {
   grid-template-columns: minmax(0, 1fr) 88px;
 }
@@ -298,11 +310,138 @@
   min-width: 0;
 }
 
-.sala-mh-trilho > i {
+.sala-mh-trilho > i,
+.sala-mh-trecho {
   display: block;
   height: 100%;
   min-width: 0;
   flex: 0 0 auto;
+  border: 0;
+  padding: 0;
+}
+
+button.sala-mh-clicavel {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+
+button.sala-mh-clicavel:hover,
+button.sala-mh-clicavel:focus-visible {
+  outline: 2px solid #2c66ab;
+  outline-offset: 1px;
+  background: #f4f8fc;
+}
+
+button.sala-cartao.sala-mh-clicavel {
+  width: 100%;
+  text-align: left;
+}
+
+button.sala-cartao.sala-mh-clicavel:hover,
+button.sala-cartao.sala-mh-clicavel:focus-visible {
+  outline: none;
+  border-color: #2c66ab;
+  box-shadow: inset 0 0 0 2px #2c66ab;
+  background: #fff;
+}
+
+button.sala-mh-trecho:hover,
+button.sala-mh-trecho:focus-visible {
+  outline: 2px solid #12233a;
+  outline-offset: 1px;
+  filter: brightness(1.08);
+  background: unset;
+}
+
+button.sala-mh-linha {
+  width: 100%;
+  background: transparent;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.sala-mh-cabeca-titulo {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sala-mh-nota {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--texto-2);
+  white-space: nowrap;
+}
+
+.sala-mh-drill-sheet {
+  width: min(1680px, 100%);
+}
+
+.sala-mh-drill-busca {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--borda);
+  flex-shrink: 0;
+}
+
+.sala-mh-drill-busca input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--texto);
+  background: #fff;
+}
+
+.sala-mh-drill-busca span {
+  font-family: var(--fonte-num);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--texto-2);
+  white-space: nowrap;
+}
+
+.sala-mh-drill-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.sala-mh-drill-tabela th,
+.sala-mh-drill-tabela td {
+  text-align: left;
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--borda-linha);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.sala-mh-drill-tabela th button {
+  font-weight: 700;
+  color: var(--aion-azul);
+  background: transparent;
+  padding: 0;
+}
+
+.sala-mh-drill-os {
+  font-family: var(--fonte-num);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--aion-azul);
+  background: transparent;
+  padding: 0;
 }
 
 .sala-mh-legenda {
@@ -337,9 +476,72 @@
   border-top: 0;
 }
 
+.sala-mh-tempo-head {
+  flex: 0 0 auto;
+  align-items: end;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--texto-2);
+}
+
+.sala-mh-tempo-head span {
+  min-width: 0;
+}
+
+.sala-mh-tempo > button.sala-mh-nome {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.sala-mh-tempo > button.sala-mh-clicavel {
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.sala-mh-legenda-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sala-mh-legenda-meta i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.sala-mh-legenda-meta i:first-child {
+  margin-left: 0;
+}
+
+.sala-mh-legenda-meta i.acima { background: #d9620f; }
+.sala-mh-legenda-meta i.dentro { background: #2c66ab; }
+.sala-mh-legenda-meta i.traco {
+  width: 2px;
+  height: 14px;
+  border-radius: 0;
+  background: #12233a;
+}
+
 .sala-mh-meta {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px;
+  grid-template-columns: minmax(0, 1fr) 8.5ch;
   gap: 6px;
   align-items: center;
   min-width: 0;
@@ -368,11 +570,16 @@
 }
 
 .sala-mh-meta-num {
+  display: block;
+  width: 8.5ch;
+  min-width: 8.5ch;
   font-family: var(--fonte-num);
   font-size: 16px;
   font-weight: 700;
   text-align: right;
   color: var(--texto);
+  white-space: nowrap;
+  overflow: visible;
 }
 
 .sala-mh-meta-num.atraso {
@@ -446,29 +653,38 @@
   gap: 3px;
 }
 
-.sala-mh-semana-barras > i {
+.sala-mh-semana-barras > button {
   display: block;
-  width: 12px;
+  width: 14px;
+  border: 0;
+  padding: 0;
   border-radius: 3px 3px 0 0;
-  min-height: 0;
+  min-height: 8px;
 }
 
-.sala-mh-semana-barras > i.entrada {
+.sala-mh-semana-barras > button.entrada,
+.sala-mh-semana-barras > button.entrada:hover,
+.sala-mh-semana-barras > button.entrada:focus-visible {
   background: #2c66ab;
 }
 
-.sala-mh-semana-barras > i.saida {
+.sala-mh-semana-barras > button.saida,
+.sala-mh-semana-barras > button.saida:hover,
+.sala-mh-semana-barras > button.saida:focus-visible {
   background: #97c752;
 }
 
-.sala-mh-semana > span {
+.sala-mh-semana > button {
   flex-shrink: 0;
-  height: 20px;
+  height: 22px;
   font-size: 16px;
   font-weight: 700;
   text-align: center;
   color: var(--texto-2);
   font-family: var(--fonte-num);
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
 
 .sala-mh-backlog-linha {
