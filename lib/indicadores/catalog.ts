@@ -2,12 +2,6 @@ export const INDICADORES_HUB_HREF = "/indicadores";
 
 export const INDICADORES = [
   {
-    href: "/indicadores/os-abertas-fechadas",
-    label: "OS abertas × fechadas",
-    blurb:
-      "Ano vigente (Jan–Dez): volume da oficina de Engenharia Clínica — entrada × execução por mês (coberto, déficit e superávit).",
-  },
-  {
     href: "/indicadores/oficinas-plano-abertas-fechadas",
     label: "Preventivas · abertas × fechadas por oficina",
     blurb:

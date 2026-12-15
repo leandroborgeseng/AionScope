@@ -4,7 +4,6 @@ export type FichaIndicadorId =
   | "sla"
   | "volume"
   | "satisfacao"
-  | "os-abertas-fechadas"
   | "oficina-preventiva-abertas-fechadas"
   | "oficina-calibracao-abertas-fechadas"
   | "oficina-seguranca-eletrica-abertas-fechadas"
@@ -99,21 +98,6 @@ export const FICHAS: Record<FichaIndicadorId, FichaIndicador> = {
       "Abertas = OS com Abertura no mês; Fechadas = OS com Fechamento (ou DataDaSolucao se Fechamento vazio) no mês; Processadas = Abertas + Fechadas. Média mensal = Processadas do período ÷ número de meses do recorte.",
     coletaDeDados:
       "Effort GlobalThings — API listagem_analitica_das_os (Abertura, Fechamento, Oficina, TipoDeManutencao). Recorte: Oficina contendo Engenharia/Clínica, se existir; senão tipos de EC (A -, calibração, TSE, instrumental). Exclui M - predial e O - obras. Respeita filtros globais e recorte médico.",
-    periodicidade: "Mensal",
-  },
-  "os-abertas-fechadas": {
-    id: "os-abertas-fechadas",
-    nomeDoIndicador: "OS abertas × fechadas",
-    ...BASE,
-    finalidadeDoIndicador:
-      "Comparar, mês a mês, a entrada de OS (abertura) com a execução (fechamento) da oficina de Engenharia Clínica, evidenciando déficit ou superávit de capacidade.",
-    meta: "Monitoramento (saldo próximo de zero)",
-    referenciaDaMeta:
-      "Indicador operacional de capacidade. Não consta como meta percentual na planilha IndicadoresEC-definicao.xlsx; o acompanhamento visa equilibrar entrada e execução.",
-    formula:
-      "Abertas no mês = OS com Abertura no mês. Fechadas no mês = OS com Fechamento (ou DataDaSolucao se Fechamento vazio) no mês; OS canceladas (SituacaoDaOS = Cancelada) ficam fora das abertas e das fechadas. Datas no horário de Brasília. Coberto = min(abertas, fechadas). Déficit = max(0, abertas − fechadas). Superávit = max(0, fechadas − abertas). Saldo do período = total abertas − total fechadas. Gráfico: eixo Jan–Dez do ano civil vigente; meses futuros zerados.",
-    coletaDeDados:
-      "Effort GlobalThings — API listagem_analitica_das_os. Recorte só por TipoDeManutencao de Engenharia Clínica (inclui A -, calibração, TSE, instrumental; exclui M - predial e O - obras). Não aplica filtro de equipamentos médicos. Ano civil vigente (America/Sao_Paulo): contagem de 1º de janeiro ao fim do mês atual; eixo do gráfico Jan–Dez (meses futuros zerados).",
     periodicidade: "Mensal",
   },
   "oficina-preventiva-abertas-fechadas": {

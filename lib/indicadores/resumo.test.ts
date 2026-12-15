@@ -76,12 +76,13 @@ test("I4: href do card leva ao indicador com o mesmo período", () => {
   assert.equal(resumoCustoParque(custoParqueDemo()).href, "/indicadores/custo-manutencao-parque?ano=2026");
 });
 
-test("hub e sala não listam gasto de reparo, corretivas por prioridade nem SLA por prioridade", () => {
+test("hub e sala não listam gasto de reparo, corretivas por prioridade, SLA por prioridade nem OS abertas × fechadas", () => {
   const hrefs = new Set<string>(INDICADORES.map((item) => item.href));
   for (const href of [
     "/indicadores/gasto-reparo-equipamentos-medicos",
     "/indicadores/corretivas-por-prioridade",
     "/indicadores/sla-primeiro-atendimento",
+    "/indicadores/os-abertas-fechadas",
   ]) {
     assert.equal(hrefs.has(href), false, href);
   }
