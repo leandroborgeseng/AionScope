@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (pathname === "/login") return <>{children}</>;
   const isSalaTv =
     pathname === "/sala" ||
-    (/^\/sala\/(agora|fluxo|envelhecimento|compras|programadas|ciclo-de-vida|indicadores|treinamentos|evolucao)(\/|$)/.test(
+    (/^\/sala\/(agora|fluxo|envelhecimento|compras|programadas|ciclo-de-vida|indicadores|treinamentos|evolucao|manutencao-hospitalar)(\/|$)/.test(
       pathname,
     ) &&
       !pathname.includes("/investimentos"));

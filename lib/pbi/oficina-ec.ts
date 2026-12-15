@@ -118,5 +118,16 @@ export function isOficinaEngenhariaClinica(oficina: string | null | undefined) {
   return matchesEcPattern(v);
 }
 
+/**
+ * Manutenção hospitalar (predial): a mesma denylist que a EC já deixa de fora
+ * (Refrigeração, Tapeçaria, Mosquiteira, Civil/Obras, Hotelaria, Oficina Geral etc.).
+ * Não inclui oficina vazia nem oficina de Engenharia Clínica.
+ */
+export function isOficinaManutencaoHospitalar(oficina: string | null | undefined) {
+  const v = normalizeOficina(oficina);
+  if (!v) return false;
+  return isDeniedOficina(v);
+}
+
 export const OFICINA_EC_REGRA_RESUMO =
   `somente oficinas de Engenharia Clínica (família EC; exclui Oficina Geral): ${OFICINAS_EC_LABELS.join(", ")}`;
