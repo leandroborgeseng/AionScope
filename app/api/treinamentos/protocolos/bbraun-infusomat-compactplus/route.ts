@@ -1,8 +1,8 @@
-import { createReadStream, statSync } from "fs";
-import { Readable } from "stream";
+import { statSync } from "fs";
 import { NextResponse } from "next/server";
 import { exigirSessaoAdmin } from "@/lib/auth/contratos-sessao";
 import { recusarEvidencia, tokenEvidenciaValido } from "@/lib/treinamentos/evidencias";
+import { streamArquivo } from "@/lib/treinamentos/stream-arquivo";
 import {
   caminhoProtocoloBbraunInfusomat,
   NOME_PDF_PROTOCOLO_BBRAUN_INFUSOMAT,
@@ -29,10 +29,8 @@ export async function GET(request: Request) {
 
   const caminho = caminhoProtocoloBbraunInfusomat();
   const stat = statSync(caminho);
-  const stream = createReadStream(caminho);
-  const web = Readable.toWeb(stream) as ReadableStream;
 
-  return new NextResponse(web, {
+  return new NextResponse(streamArquivo(caminho, request.signal), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

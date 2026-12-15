@@ -78,9 +78,9 @@ export function OsVolumeCard({
   oficinaEquals,
   oficinaEqualsIn,
   oficinaLabel,
-  title = "OS abertas × fechadas",
+  title = "Abertas × fechadas",
   description,
-  fichaId = "os-abertas-fechadas",
+  fichaId,
   oficinaFilterKey,
   onOficinaFilterChange,
 }: {
@@ -98,7 +98,7 @@ export function OsVolumeCard({
   oficinaLabel?: string;
   title?: string;
   description?: string;
-  fichaId?: FichaIndicadorId;
+  fichaId: FichaIndicadorId;
   /** Chips Todas / Preventiva / Calibração / Segurança elétrica no topo do gráfico. */
   oficinaFilterKey?: OficinaPlanoFilterKey;
   onOficinaFilterChange?: (key: OficinaPlanoFilterKey) => void;

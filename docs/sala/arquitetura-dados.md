@@ -124,7 +124,7 @@ Na UI: subtítulo *“Parada aproximada pela OS (campos Parada/Funcionamento qua
 
 | Indicador | Manter? | Nota |
 |---|---|---|
-| OS abertas × fechadas | Sim | os-analitico |
+| OS abertas × fechadas | Não | removido; `/indicadores/os-abertas-fechadas` redireciona ao hub |
 | Oficinas de plano | Sim | cronograma + OS |
 | Gasto reparo médicos | Sim | Custo OS |
 | Custo manutenção / parque | Sim **sem contratos** | Só OS + ValorDeSubstituicao |

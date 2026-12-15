@@ -53,3 +53,39 @@ test("GET protocolo TSC B. Braun com sessão → 200 PDF inline em stream", asyn
   assert.equal(r.headers.get("content-length"), String(PDF_FICTICIO.length));
   assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 4).toString(), "%PDF");
 });
+
+test("GET protocolo: cancelar no meio não gera uncaughtException", async () => {
+  const grande = Buffer.alloc(1024 * 1024, 0x25);
+  grande.write("%PDF-1.4\n", 0);
+  writeFileSync(path.join(dir, "grande.pdf"), grande);
+  process.env.TREINAMENTOS_PROTOCOLO_BBRAUN_PATH = path.join(dir, "grande.pdf");
+
+  const erros: string[] = [];
+  const onErro = (err: Error) => {
+    erros.push(`${(err as NodeJS.ErrnoException).code ?? ""} ${err.message}`);
+  };
+  process.on("uncaughtException", onErro);
+  const ac = new AbortController();
+  try {
+    const r = await pdf.GET(
+      new Request("http://local/api/treinamentos/protocolos/bbraun-infusomat-compactplus", {
+        headers: { cookie: SESSAO() },
+        signal: ac.signal,
+      }),
+    );
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-length"), String(grande.length));
+    const reader = r.body?.getReader();
+    assert.ok(reader);
+    const primeiro = await reader.read();
+    assert.equal(primeiro.done, false);
+    assert.ok((primeiro.value?.byteLength ?? 0) > 0);
+    assert.ok((primeiro.value?.byteLength ?? 0) < grande.length);
+    ac.abort();
+    await reader.cancel();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.deepEqual(erros, []);
+  } finally {
+    process.off("uncaughtException", onErro);
+  }
+});
